@@ -40,6 +40,20 @@ Pacer 替你盯着每个任务的进度，你不再分心，效率自然更高�
 > [!TIP]
 > **4.10 新功能：灵动岛空闲时可以自动隐藏**，藏进 Mac 的刘海或缩成一条细线。**灵动岛会自动弹出提醒**，任务结束或需要你时短暂显示它的状态。[看看怎么用](#features)
 
+> [!NOTE]
+> **关于本仓库：** 本仓库是基于 [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer) 的个人公开魔改分支，在 macOS 端新增了 **Grok Bot 灵动岛实时露出**、**设置页活跃 Bot 置顶面板**、**本地用量历史**与 **Codex 连接诊断**。
+
+## 本分支新增功能
+
+- **灵动岛直接露出活跃 Grok Bot（收起态 + 展开态）：**
+  - **收起态 / 侧边竖条**：直接显示小绿点 + 活跃 Bot 名字（单个显示如 `Beacon`，多个显示如 `Beacon +2`），无活跃 Bot 时自动恢复原宽不占位。
+  - **展开态**：新增绿色高亮的 **Grok Bot · 活跃中** 区域，展示正在工作的 Bot 及其当前任务（无任务时回退显示角色）。
+  - **自动刷新**：与设置页共用每 5 秒读取一次 `~/.grokbot/pacer-status.json`。
+- **设置页 Grok Bot 活跃置顶面板**：按状态自动排序（`active` → `scheduled` → `idle`），将正在使用的 Bot 置顶并用绿色状态徽章和顶部汇总条高亮展示。
+- **本地用量历史与 Codex 连接诊断**：补齐本地用量记录及连接探测诊断能力。
+
+> **上游说明：** 原项目及上方下载按钮均来自原作者 [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer)；如需体验本分支新增功能，请从 `main` 或 `codex/connection-diagnostics` 分支本地源码编译。
+
 ## 为什么用 Pacer
 
 | 以前 | 现在 |

@@ -40,6 +40,20 @@ Pacer keeps an eye on every task for you, so you stay focused and get more done.
 > [!TIP]
 > **New in 4.10: the island can hide itself when idle**, tucking into a Mac’s notch or shrinking to a thin line. **The island pops up alerts** when a task ends or needs you. [See how it works](#features).
 
+> [!NOTE]
+> **About this repository:** This is a personal public fork based on [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer), extending the macOS app with **Grok Bot Dynamic Island activity tracking**, an **active-bot Settings board**, **local usage history**, and **Codex connection diagnostics**.
+
+## What's Added in This Fork
+
+- **Grok Bot on the Dynamic Island (Collapsed & Expanded):**
+  - **Collapsed header & vertical strip:** Displays a glowing green dot and active bot name (e.g. `Beacon` or `Beacon +2`) directly on the island, automatically collapsing back to original width when no bots are active.
+  - **Expanded island:** Shows a green-highlighted **Grok Bot · Active** section listing active bots and their current task (falling back to role when no task is set).
+  - **Auto-refresh:** Shares a 5-second snapshot reader of `~/.grokbot/pacer-status.json` with Settings.
+- **Grok Bot Activity Board (Settings):** Pins and highlights currently active bots at the top (`active` → `scheduled` → `idle`) with a green active badge and summary banner.
+- **Local Usage History & Connection Diagnostics:** Adds local usage history tracking and Codex connection diagnostics.
+
+> **Upstream credits:** Original project, design, and release binaries belong to [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer). The download buttons above point to upstream releases; to use the fork features, build from source on `main` / `codex/connection-diagnostics`.
+
 ## Why Pacer
 
 | Without Pacer | With Pacer |
