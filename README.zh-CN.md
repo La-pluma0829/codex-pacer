@@ -62,7 +62,7 @@ Pacer 替你盯着每个任务的进度，你不再分心，效率自然更高�
 
 ## 不用再守着终端
 
-Codex、Claude Code、DeepSeek Harness、WorkBuddy 和 Antigravity 会报告你的请求完成了多少，本分支还新增了 Grok Bot 活跃状态在灵动岛的实时露出，显示为任务图标外的一圈圆环；折叠栏还能显示平均进度。图标里的圆会随着对话用掉的上下文越填越满。
+Codex、Claude Code、DeepSeek Harness、WorkBuddy 和 Antigravity 会报告你的请求完成了多少，显示为任务图标外的一圈圆环；折叠栏还能显示平均进度。图标里的圆会随着对话用掉的上下文越填越满。本分支还新增了 Grok Bot 活跃状态在灵动岛的实时露出。
 
 在展开面板的双行任务列表里，Codex、Claude Code 和 Antigravity 子代理各自显示进度环和上下文水位。
 
@@ -150,33 +150,16 @@ Codex 和 Claude 一个圆环同时看 5 小时和每周额度，刻度告诉你
 
 <a id="install"></a>
 
-## 安装
+## 安装与构建
 
-<table>
-<tr>
-<td width="50%" valign="top">
+本分支新增的 Grok Bot 灵动岛与诊断功能需要从源码构建（macOS 14+）：
 
-<a href="https://github.com/RyanZhangNTU/codex-pacer/releases/latest"><img src="docs/assets/download-mac.zh-CN.png" height="48" alt="免费下载 macOS 版"></a>
+```bash
+git clone https://github.com/La-pluma0829/codex-pacer.git
+cd codex-pacer
+```
 
-打开 DMG，把 **Codex Pacer** 拖入“应用程序”。
-
-<sub>macOS 14 及以上，Apple 芯片或 Intel。已通过 Apple 公证。</sub>
-
-</td>
-<td width="50%" valign="top">
-
-<a href="https://github.com/RyanZhangNTU/codex-pacer/releases/latest"><img src="docs/assets/download-windows.zh-CN.png" height="48" alt="免费下载 Windows 版"></a>
-
-运行 `x64` 安装包，ARM 电脑用 `arm64`。无需管理员权限。
-
-<sub>Windows 10 2004 及以上，x64 或 ARM64。</sub>
-
-</td>
-</tr>
-</table>
-
-> [!NOTE]
-> Windows 安装包暂未做代码签名。如果出现 SmartScreen 提示，点**更多信息 → 仍要运行**。
+详细构建步骤见 [docs/development.md](docs/development.md)。如需未修改的原版安装包（不包含本分支的 Grok Bot 扩展），可前往上游 [RyanZhangNTU/codex-pacer Releases](https://github.com/RyanZhangNTU/codex-pacer/releases/latest) 下载。
 
 首次打开时，简短的引导会帮你选择摆放方式和要追踪的工具，之后 Pacer 会自动更新。需要已安装并登录 Codex、Claude Code、DeepSeek Harness、WorkBuddy、Antigravity 或 Grok Bot 中的至少一个。液态玻璃需要 macOS 26 或 Windows 11 22H2。
 
@@ -200,7 +183,7 @@ Codex 和 Claude 一个圆环同时看 5 小时和每周额度，刻度告诉你
 <div align="center">
 <br>
 
-<sub>[MIT](LICENSE)。Codex Pacer 是独立项目，与 OpenAI、Anthropic、DeepSeek 和腾讯无关。<br>Codex、Claude、DeepSeek 和 WorkBuddy 是其各自所有者的商标。Codex Pacer 包含 [Zstandard](https://github.com/facebook/zstd) 的解压部分（BSD 许可）。</sub>
+<sub>[MIT](LICENSE)。Codex Pacer 是独立项目，与 OpenAI、Anthropic、DeepSeek、腾讯和 xAI 无关。<br>Codex、Claude、DeepSeek、WorkBuddy 和 Grok 是其各自所有者的商标。Codex Pacer 包含 [Zstandard](https://github.com/facebook/zstd) 的解压部分（BSD 许可）。</sub>
 
 <sub>[回到顶部 ↑](#readme-top)</sub>
 

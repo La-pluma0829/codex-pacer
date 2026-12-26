@@ -150,33 +150,16 @@ Keep it at the top center of the screen, or drag it anywhere and let it snap to 
 
 <a id="install"></a>
 
-## Install
+## Install & Build
 
-<table>
-<tr>
-<td width="50%" valign="top">
+To use this fork's Grok Bot Dynamic Island indicator and diagnostics on macOS 14+, build from source:
 
-<a href="https://github.com/RyanZhangNTU/codex-pacer/releases/latest"><img src="docs/assets/download-mac.png" height="48" alt="Download for macOS"></a>
+```bash
+git clone https://github.com/La-pluma0829/codex-pacer.git
+cd codex-pacer
+```
 
-Open the DMG and drag **Codex Pacer** into **Applications**.
-
-<sub>macOS 14 or later, Apple silicon or Intel. Notarized by Apple.</sub>
-
-</td>
-<td width="50%" valign="top">
-
-<a href="https://github.com/RyanZhangNTU/codex-pacer/releases/latest"><img src="docs/assets/download-windows.png" height="48" alt="Download for Windows"></a>
-
-Run the `x64` installer, or `arm64` on an ARM PC. No administrator rights needed.
-
-<sub>Windows 10 version 2004 or later, x64 or ARM64.</sub>
-
-</td>
-</tr>
-</table>
-
-> [!NOTE]
-> The Windows installer isn't code signed yet. If SmartScreen appears, choose **More info → Run anyway**.
+See [docs/development.md](docs/development.md) for build details. For unmodified upstream binaries (without this fork's Grok Bot additions), see [RyanZhangNTU/codex-pacer Releases](https://github.com/RyanZhangNTU/codex-pacer/releases/latest).
 
 On first launch, a short guide helps you pick a layout and the agents to follow. Pacer then keeps itself up to date. You need at least one of Codex, Claude Code, DeepSeek Harness, WorkBuddy, Antigravity or Grok Bot, installed and signed in. Liquid Glass needs macOS 26 or Windows 11 22H2.
 
@@ -200,7 +183,7 @@ To build from source or send a pull request, start with [CONTRIBUTING.md](CONTRI
 <div align="center">
 <br>
 
-<sub>[MIT](LICENSE). Codex Pacer is an independent project and is not affiliated with OpenAI, Anthropic, DeepSeek or Tencent.<br>Codex, Claude, DeepSeek and WorkBuddy are trademarks of their respective owners. Codex Pacer includes the decompression part of [Zstandard](https://github.com/facebook/zstd) (BSD license).</sub>
+<sub>[MIT](LICENSE). Codex Pacer is an independent project and is not affiliated with OpenAI, Anthropic, DeepSeek, Tencent or xAI.<br>Codex, Claude, DeepSeek, WorkBuddy and Grok are trademarks of their respective owners. Codex Pacer includes the decompression part of [Zstandard](https://github.com/facebook/zstd) (BSD license).</sub>
 
 <sub>[Back to top ↑](#readme-top)</sub>
 
