@@ -95,17 +95,18 @@ Codex、Claude Code、DeepSeek Harness、WorkBuddy 和 Antigravity 会报告你�
 <th><img src="native/Sources/PacerCore/Resources/provider-deepseek.png" width="32" alt=""><br>DeepSeek&nbsp;Harness</th>
 <th><img src="native/Sources/PacerCore/Resources/provider-workbuddy.png" width="32" alt=""><br>WorkBuddy</th>
 <th><img src="native/Sources/PacerCore/Resources/provider-antigravity.png" width="32" alt=""><br>Antigravity</th>
+<th><img src="native/Sources/PacerCore/Resources/provider-grok.png" width="32" alt=""><br>Grok&nbsp;Bot</th>
 </tr>
 </thead>
 <tbody>
-<tr><td nowrap><b>进度圆环</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
-<tr><td nowrap><b>需要你时提醒</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
-<tr><td nowrap><b>速度与模型</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
-<tr><td nowrap><b>点一下就回去</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">打开应用</td></tr>
-<tr><td nowrap><b>用量</b></td><td align="center">5 小时和每周额度、配速、预测、重置券</td><td align="center">5 小时和每周额度、配速、预测</td><td align="center">余额、今天每小时的花费、预算</td><td align="center">本月积分、额外积分、到期提醒</td><td align="center">按模型组显示短期和每周额度</td></tr>
-<tr><td nowrap><b>每轮花费</b></td><td align="center">—</td><td align="center">—</td><td align="center">估算金额</td><td align="center">积分</td><td align="center">—</td></tr>
-<tr><td nowrap><b>任务来源</b></td><td align="center">应用、CLI、SSH、WSL¹、Dot 任务</td><td align="center">应用、CLI、SSH、WSL¹、云端项目</td><td align="center">应用、CLI</td><td align="center">WorkBuddy 和 WorkBuddy AI</td><td align="center">应用</td></tr>
-<tr><td nowrap><b>协作</b></td><td align="center">被 Claude 调用</td><td align="center">调用 Codex</td><td align="center">—</td><td align="center">—</td><td align="center">—</td></tr>
+<tr><td nowrap><b>进度圆环</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">灵动岛绿点活跃态</td></tr>
+<tr><td nowrap><b>需要你时提醒</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">活跃时自动露出灵动岛</td></tr>
+<tr><td nowrap><b>速度与模型</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">—</td></tr>
+<tr><td nowrap><b>点一下就回去</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">打开应用</td><td align="center">打开应用</td></tr>
+<tr><td nowrap><b>用量</b></td><td align="center">5 小时和每周额度、配速、预测、重置券</td><td align="center">5 小时和每周额度、配速、预测</td><td align="center">余额、今天每小时的花费、预算</td><td align="center">本月积分、额外积分、到期提醒</td><td align="center">按模型组显示短期和每周额度</td><td align="center">本机调用活动与活跃 Bot 看板</td></tr>
+<tr><td nowrap><b>每轮花费</b></td><td align="center">—</td><td align="center">—</td><td align="center">估算金额</td><td align="center">积分</td><td align="center">—</td><td align="center">—</td></tr>
+<tr><td nowrap><b>任务来源</b></td><td align="center">应用、CLI、SSH、WSL¹、Dot 任务</td><td align="center">应用、CLI、SSH、WSL¹、云端项目</td><td align="center">应用、CLI</td><td align="center">WorkBuddy 和 WorkBuddy AI</td><td align="center">应用</td><td align="center">macOS 本机守护日志与 <code>pacer-status.json</code></td></tr>
+<tr><td nowrap><b>协作</b></td><td align="center">被 Claude 调用</td><td align="center">调用 Codex</td><td align="center">—</td><td align="center">—</td><td align="center">—</td><td align="center">多 Bot 活跃状态与当前任务</td></tr>
 </tbody>
 </table>
 
@@ -126,13 +127,14 @@ Codex、Claude Code、DeepSeek Harness、WorkBuddy 和 Antigravity 会报告你�
 | **DeepSeek Harness** | 在 Pacer 窗口里登录 DeepSeek 开放平台，或填入 API key，才能看余额。 |
 | **WorkBuddy** | 在 WorkBuddy 里信任 Pacer 的进度工具，Pacer 会一步步告诉你点哪里。登录后能看积分。 |
 | **Antigravity** | 在 Antigravity 中允许 Pacer 的进度工具，即可显示任务进度。 |
+| **Grok Bot** | 在设置中启用 Grok Bot 模块；自动读取 `~/.grokbot/local-exec-daemon.log`，每 5 秒热读取 `~/.grokbot/pacer-status.json`。 |
 | **SSH 主机** | 能免密码连接，且主机上装有 Python 3。 |
 
 </details>
 
 ## 额度还剩多少，用得快不快
 
-Codex 和 Claude 一个圆环同时看 5 小时和每周额度，刻度告诉你比匀速快还是慢，还会预计重置时剩多少。DeepSeek 显示余额和今天每小时的花费，也能设预算。WorkBuddy 显示本月积分，以及额外积分什么时候到期。Antigravity 按模型组显示短期和每周额度。
+Codex 和 Claude 一个圆环同时看 5 小时和每周额度，刻度告诉你比匀速快还是慢，还会预计重置时剩多少。DeepSeek 显示余额和今天每小时的花费，也能设预算。WorkBuddy 显示本月积分，以及额外积分什么时候到期。Antigravity 按模型组显示短期和每周额度。本分支还补充了本地用量历史记录以及设置页里的 Codex 连接诊断。
 
 <img src="docs/assets/readme-quota.zh-CN.png" width="100%" alt="Codex、Claude 和 Antigravity 的额度并排显示：每个圆环同时显示 5 小时和每周额度及配速刻度，Codex 下方显示重置券">
 
@@ -180,7 +182,7 @@ Codex 和 Claude 一个圆环同时看 5 小时和每周额度，刻度告诉你
 > [!NOTE]
 > Windows 安装包暂未做代码签名。如果出现 SmartScreen 提示，点**更多信息 → 仍要运行**。
 
-首次打开时，简短的引导会帮你选择摆放方式和要追踪的工具，之后 Pacer 会自动更新。需要已安装并登录 Codex、Claude Code、DeepSeek Harness、WorkBuddy 或 Antigravity 中的至少一个。液态玻璃需要 macOS 26 或 Windows 11 22H2。
+首次打开时，简短的引导会帮你选择摆放方式和要追踪的工具，之后 Pacer 会自动更新。需要已安装并登录 Codex、Claude Code、DeepSeek Harness、WorkBuddy、Antigravity 或 Grok Bot 中的至少一个。液态玻璃需要 macOS 26 或 Windows 11 22H2。
 
 <a id="community"></a>
 

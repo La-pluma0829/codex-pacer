@@ -95,17 +95,18 @@ Tasks on this computer, on your SSH hosts, in WSL and in Claude's cloud Projects
 <th><img src="native/Sources/PacerCore/Resources/provider-deepseek.png" width="32" alt=""><br>DeepSeek&nbsp;Harness</th>
 <th><img src="native/Sources/PacerCore/Resources/provider-workbuddy.png" width="32" alt=""><br>WorkBuddy</th>
 <th><img src="native/Sources/PacerCore/Resources/provider-antigravity.png" width="32" alt=""><br>Antigravity</th>
+<th><img src="native/Sources/PacerCore/Resources/provider-grok.png" width="32" alt=""><br>Grok&nbsp;Bot</th>
 </tr>
 </thead>
 <tbody>
-<tr><td nowrap><b>Progress ring</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
-<tr><td nowrap><b>Alert when it needs you</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
-<tr><td nowrap><b>Speed and model</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td></tr>
-<tr><td nowrap><b>Click to jump back</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">Opens the app</td></tr>
-<tr><td nowrap><b>Usage</b></td><td align="center">5-hour and weekly quota, pace, forecast, banked resets</td><td align="center">5-hour and weekly quota, pace, forecast</td><td align="center">Balance, today's spend by the hour, budgets</td><td align="center">Monthly and extra credits, expiry reminders</td><td align="center">Short-term and weekly quota by model group</td></tr>
-<tr><td nowrap><b>Cost of each turn</b></td><td align="center">—</td><td align="center">—</td><td align="center">Estimated</td><td align="center">Credits</td><td align="center">—</td></tr>
-<tr><td nowrap><b>Where tasks run</b></td><td align="center">App, CLI, SSH, WSL¹, Dot tasks</td><td align="center">App, CLI, SSH, WSL¹, cloud Projects</td><td align="center">App, CLI</td><td align="center">WorkBuddy and WorkBuddy AI</td><td align="center">App</td></tr>
-<tr><td nowrap><b>Collaboration</b></td><td align="center">Called by Claude</td><td align="center">Calls Codex</td><td align="center">—</td><td align="center">—</td><td align="center">—</td></tr>
+<tr><td nowrap><b>Progress ring</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">Active dot (island)</td></tr>
+<tr><td nowrap><b>Alert when it needs you</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">Auto-surfaces island</td></tr>
+<tr><td nowrap><b>Speed and model</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">—</td></tr>
+<tr><td nowrap><b>Click to jump back</b></td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">✅</td><td align="center">Opens the app</td><td align="center">Opens the app</td></tr>
+<tr><td nowrap><b>Usage</b></td><td align="center">5-hour and weekly quota, pace, forecast, banked resets</td><td align="center">5-hour and weekly quota, pace, forecast</td><td align="center">Balance, today's spend by the hour, budgets</td><td align="center">Monthly and extra credits, expiry reminders</td><td align="center">Short-term and weekly quota by model group</td><td align="center">Local tool activity &amp; active bot board</td></tr>
+<tr><td nowrap><b>Cost of each turn</b></td><td align="center">—</td><td align="center">—</td><td align="center">Estimated</td><td align="center">Credits</td><td align="center">—</td><td align="center">—</td></tr>
+<tr><td nowrap><b>Where tasks run</b></td><td align="center">App, CLI, SSH, WSL¹, Dot tasks</td><td align="center">App, CLI, SSH, WSL¹, cloud Projects</td><td align="center">App, CLI</td><td align="center">WorkBuddy and WorkBuddy AI</td><td align="center">App</td><td align="center">macOS daemon log &amp; <code>pacer-status.json</code></td></tr>
+<tr><td nowrap><b>Collaboration</b></td><td align="center">Called by Claude</td><td align="center">Calls Codex</td><td align="center">—</td><td align="center">—</td><td align="center">—</td><td align="center">Multi-bot active status &amp; current task</td></tr>
 </tbody>
 </table>
 
@@ -126,13 +127,14 @@ The welcome guide walks you through these when you first open Pacer.
 | **DeepSeek Harness** | Sign in to the DeepSeek platform in Pacer's window, or paste an API key, to see the balance. |
 | **WorkBuddy** | Trust Pacer's progress tool in WorkBuddy; Pacer shows each click. Sign in to see credits. |
 | **Antigravity** | Allow Pacer’s progress tool in Antigravity to see task progress. |
+| **Grok Bot** | Enable Grok Bot in Settings; reads `~/.grokbot/local-exec-daemon.log` and hot-reloads `~/.grokbot/pacer-status.json` every 5s. |
 | **SSH hosts** | SSH without a password prompt, and Python 3 on the host. |
 
 </details>
 
 ## How much is left, and how fast it's going
 
-Codex and Claude show their 5-hour and weekly quota on one ring, with a tick for an even pace and a forecast for the reset. DeepSeek shows your balance and today's spend hour by hour, with budgets if you want them. WorkBuddy shows this month's credits and when extra credits expire. Antigravity shows short-term and weekly quota for each model group.
+Codex and Claude show their 5-hour and weekly quota on one ring, with a tick for an even pace and a forecast for the reset. DeepSeek shows your balance and today's spend hour by hour, with budgets if you want them. WorkBuddy shows this month's credits and when extra credits expire. Antigravity shows short-term and weekly quota for each model group. This fork also adds local usage history and Codex connection diagnostics in Settings.
 
 <img src="docs/assets/readme-quota.png" width="100%" alt="Codex, Claude and Antigravity quota side by side: each ring shows the 5-hour and weekly windows with a pace mark, and Codex shows its banked resets under its ring">
 
@@ -180,7 +182,7 @@ Run the `x64` installer, or `arm64` on an ARM PC. No administrator rights needed
 > [!NOTE]
 > The Windows installer isn't code signed yet. If SmartScreen appears, choose **More info → Run anyway**.
 
-On first launch, a short guide helps you pick a layout and the agents to follow. Pacer then keeps itself up to date. You need at least one of Codex, Claude Code, DeepSeek Harness, WorkBuddy or Antigravity, installed and signed in. Liquid Glass needs macOS 26 or Windows 11 22H2.
+On first launch, a short guide helps you pick a layout and the agents to follow. Pacer then keeps itself up to date. You need at least one of Codex, Claude Code, DeepSeek Harness, WorkBuddy, Antigravity or Grok Bot, installed and signed in. Liquid Glass needs macOS 26 or Windows 11 22H2.
 
 <a id="community"></a>
 
