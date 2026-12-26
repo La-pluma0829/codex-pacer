@@ -106,7 +106,7 @@ The macOS registry adds `grok` for Grok Bot (`com.anysphere.sand`, team `DCNK4UB
 
 `HarnessActivity.latestOperation` carries only type, outcome and end time through baselines and deltas to the overview, module page and island menu. A tool asking for approval does not establish a pending request. A finished operation does not establish a completed turn. Never infer session identity, progress or account quota from daemon timing or timeout budgets. The desktop status file has process and sign-in metadata only and is not monitored.
 
-The independent team board reads `pacer-status.json` every five seconds only while the enabled Grok module page is visible. It uses the same resolved home as the daemon reader. A regular file of at most 256 KiB is opened with no final symlink following. Reject a linked home, invalid JSON, unsupported versions and arrays over 256 entries. Missing version and string "1" are accepted for earlier producers. A minimal v1 example with all display fields follows.
+The island and Settings share one five-second read of `pacer-status.json` while the Grok module is enabled and awake. Only active bots appear on the island, in file order. It uses the same resolved home as the daemon reader. A regular file of at most 256 KiB is opened with no final symlink following. Reject a linked home, invalid JSON, unsupported versions and arrays over 256 entries. Missing version and string "1" are accepted for earlier producers. A minimal v1 example with all display fields follows.
 
 ```json
 {"version":1,"updatedAt":"2026-12-24T09:00:00Z","bots":[{"id":"example","name":"Example","role":"Review","status":"scheduled","currentTask":"Check layout","updatedAt":"2026-12-24T17:00:00+08:00"}]}

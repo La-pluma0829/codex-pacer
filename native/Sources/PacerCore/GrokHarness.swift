@@ -117,6 +117,8 @@ package struct GrokBoard: Sendable, Equatable {
 
         package var isActive: Bool { status == "active" }
 
+        package var summary: String { task.isEmpty ? role : task }
+
         fileprivate var displayOrder: Int {
             switch status {
             case "active": 0
@@ -134,8 +136,13 @@ package struct GrokBoard: Sendable, Equatable {
         bots.sorted { $0.displayOrder < $1.displayOrder }
     }
 
-    package var activeNames: [String] {
-        bots.filter(\.isActive).map(\.name)
+    package var activeBots: [Bot] { bots.filter(\.isActive) }
+    package var activeNames: [String] { activeBots.map(\.name) }
+
+    package var compactLabel: String? {
+        let names = activeNames
+        guard let first = names.first else { return nil }
+        return names.count == 1 ? first : "\(first) +\(names.count - 1)"
     }
 
     package static func read(home: URL, files: any PlatformFileSystem) -> Self? {

@@ -321,6 +321,39 @@ final class IslandModel: ObservableObject {
     var quotaProviders: [AgentProvider] {
         enabledProviders.filter { HarnessRegistry.descriptor(for: $0)?.hasQuotaDisplay == true }
     }
+    @Published private(set) var grokBoard: GrokBoard?
+    private var grokBoardTask: Task<Void, Never>?
+
+    func refreshGrokBoard() {
+        grokBoardTask?.cancel()
+        guard !demo, !sleeping, !stopped, isModuleEnabled(.grok), let home = localHarnessHome(.grok) else {
+            stopGrokBoard()
+            return
+        }
+        grokBoardTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let snapshot = await Task.detached(priority: .utility) {
+                    GrokBoard.read(home: home, files: MacFileSystem())
+                }.value
+                guard !Task.isCancelled, self?.localHarnessHome(.grok) == home else { return }
+                self?.applyGrokBoard(snapshot)
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    private func stopGrokBoard() {
+        grokBoardTask?.cancel()
+        grokBoardTask = nil
+        applyGrokBoard(nil)
+    }
+
+    private func applyGrokBoard(_ snapshot: GrokBoard?) {
+        guard snapshot != grokBoard else { return }
+        grokBoard = snapshot
+        updateCollapsedVisibility()
+    }
+
     var grokOperationText: String {
         let reading = localHarnessActivities[.grok]
         if reading?.status == .unavailable { return L10n.text("grok.unavailable") }
@@ -1462,7 +1495,8 @@ final class IslandModel: ObservableObject {
         if islandHideMode == .never || !attentionRequests.isEmpty || activities.contains(where: { $0.phase == .waitingForInput }) {
             hidden = false
         } else {
-            hidden = islandHideMode == .always || !taskGroups.contains { $0.isRunning || completionInbox.isUnread($0.primary) }
+            hidden = islandHideMode == .always || (grokBoard?.compactLabel == nil &&
+                !taskGroups.contains { $0.isRunning || completionInbox.isUnread($0.primary) })
         }
         guard hidden != hidesWhenAttached else { return }
         hidesWhenAttached = hidden
@@ -3283,6 +3317,7 @@ final class IslandModel: ObservableObject {
               let definition = localHarnesses.definition(for: provider) else { return }
         let monitor = localHarnesses.monitor(for: definition)
         let home = localHarnessHome(definition), version = lifecycle.version(provider)
+        if provider == .grok { refreshGrokBoard() }
         localHarnessActivities.bind(provider, home: home, generation: version)
         launchOwnedWork(.init(.activity, provider: provider, identifier: "local-harness")) { [weak self] ticket in
             guard let self, self.lifecycle.owns(ticket) else { return }
@@ -3346,6 +3381,7 @@ final class IslandModel: ObservableObject {
         updateProgressGuideFloat(provider)
     }
     private func resetLocalHarness(_ provider: AgentProvider) {
+        if provider == .grok { stopGrokBoard() }
         if let store = localHistoryStores[provider] {
             detachLocalQuota(provider)
             Task { await store.flush() }
@@ -3364,6 +3400,7 @@ final class IslandModel: ObservableObject {
         }
     }
     private func detachLocalHarnesses() -> LocalHarnessMonitors {
+        stopGrokBoard()
         for provider in localHistoryStores.keys { detachLocalQuota(provider) }
         localHarnessActivities.detachLocalBindings()
         localHarnessRevision &+= 1

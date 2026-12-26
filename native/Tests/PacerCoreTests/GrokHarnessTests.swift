@@ -20,6 +20,10 @@ struct GrokHarnessTests {
         #expect(mixed.activeNames == ["Bot 3", "Bot 5"])
         #expect(board(["scheduled", "idle", "unknown"]).activeNames.isEmpty)
         #expect(board([]).activeNames.isEmpty)
+        #expect(board([]).compactLabel == nil)
+        #expect(board(["idle", "scheduled", "unknown"]).compactLabel == nil)
+        #expect(board(["idle", "active"]).compactLabel == "Bot 1")
+        #expect(board(["active", "scheduled", "active", "active"]).compactLabel == "Bot 0 +2")
     }
 
     @Test func registration() throws {

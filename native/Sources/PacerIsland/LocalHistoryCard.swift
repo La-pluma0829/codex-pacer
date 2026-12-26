@@ -6,7 +6,6 @@ struct LocalHistoryCard: View {
     @ObservedObject var model: IslandModel
     let provider: AgentProvider
     @State private var report: LocalRunHistory?
-    @State private var board: GrokBoard?
     @State private var refresh = 0
     @State private var expanded = false
     @State private var shown = 5
@@ -34,9 +33,12 @@ struct LocalHistoryCard: View {
             let request = Request(home: home, provider: provider, refresh: refresh, expanded: expanded)
             MainCard(title: L10n.text(provider == .grok ? "board.title" : "runs.title"),
                      footer: L10n.text(provider == .grok ? "board.note" : provider == .codex ? "runs.codex" : "runs.deepseek"),
-                     titleTrailing: AnyView(Button(L10n.text("common.refresh")) { refresh += 1 }.buttonStyle(.link))) {
+                     titleTrailing: AnyView(Button(L10n.text("common.refresh")) {
+                         if provider == .grok { model.refreshGrokBoard() }
+                         else { refresh += 1 }
+                     }.buttonStyle(.link))) {
                 if provider == .grok {
-                    if let board { BotRows(board: board) }
+                    if let board = model.grokBoard { BotRows(board: board) }
                     else { Text(L10n.text("board.empty")) }
                 } else {
                     if provider == .deepseek { prices }
@@ -82,20 +84,9 @@ struct LocalHistoryCard: View {
     }
 
     @MainActor private func load(_ request: Request) async {
+        guard provider != .grok else { return }
         report = nil
-        board = nil
         shown = request.expanded ? 20 : 5
-        if provider == .grok {
-            repeat {
-                let snapshot = await Task.detached(priority: .utility) {
-                    GrokBoard.read(home: request.home, files: MacFileSystem())
-                }.value
-                guard !Task.isCancelled, home == request.home else { return }
-                if snapshot != board { board = snapshot }
-                try? await Task.sleep(for: .seconds(5))
-            } while !Task.isCancelled
-            return
-        }
         flash = model.defaults.string(forKey: "historyFlash") ?? ""
         pro = model.defaults.string(forKey: "historyPro") ?? ""
         let rates = provider == .deepseek ? HistoryPrices(flash: flash, pro: pro) : nil

@@ -1922,7 +1922,8 @@
 "grok.unavailable" = "Unable to read Grok Bot activity. Check the data folder and read permissions.";
 
 "board.title" = "Grok Bot · Team and current tasks";
-"board.note" = "The team reports its own status in pacer-status.json. Checked every 5 seconds while open. Check the timestamp before relying on a status.";
+"board.island" = "Grok Bot · Active";
+"board.note" = "The team reports its own status in pacer-status.json. Checked every 5 seconds while the module is enabled. Check the timestamp before relying on a status.";
 "board.empty" = "No team data. Check pacer-status.json in the Grok Bot folder.";
 "board.active" = "Active";
 "board.summary" = "Bots in use (%ld): %@";

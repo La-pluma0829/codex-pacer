@@ -130,6 +130,29 @@ struct IslandView: View {
     }
 }
 
+struct GrokActiveSection: View {
+    let bots: [GrokBoard.Bot]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(L10n.text("board.island")).font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.green)
+            ForEach(bots) { bot in
+                HStack(spacing: 7) {
+                    GrokActiveDot()
+                    Text(verbatim: bot.name).fontWeight(.semibold).lineLimit(1).layoutPriority(1)
+                        .frame(maxWidth: 110, alignment: .leading)
+                    Text(verbatim: bot.summary).lineLimit(2).opacity(0.82)
+                }
+                .font(.system(size: 12))
+                .help(bot.name + "  " + bot.summary)
+            }
+        }
+        .padding(9).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 9).fill(.green.opacity(0.09)).strokeBorder(.green.opacity(0.55)))
+    }
+}
+
 private struct IslandExpandedContent: View {
     @ObservedObject var model: IslandModel
     /// Below the header there is little room to leave; beside a strip the
@@ -168,6 +191,10 @@ private struct IslandExpandedContent: View {
         let sections = drawnSections
         let errorHolder = sections.first?.id
         return VStack(alignment: .leading, spacing: 0) {
+            if let bots = model.grokBoard?.activeBots, !bots.isEmpty {
+                GrokActiveSection(bots: bots)
+                    .padding(.horizontal, IslandMetrics.rowInset).padding(.bottom, 10)
+            }
             if sidebar {
                 IslandPanelSection(model: model, section: .init(kind: .tasks), showsNavigationError: true,
                                    maximumTaskRows: model.sidePlatformCount == 4 ? 2 : nil, activeOnly: true)

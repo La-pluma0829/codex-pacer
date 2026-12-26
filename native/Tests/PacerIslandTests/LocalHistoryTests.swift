@@ -55,6 +55,44 @@ struct LocalHistoryTests {
         #expect(run.balanceDrop(history.samples) == 1)
     }
 
+    @Test @MainActor func islandBoardSnapshot() async throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        var modules = ProviderModules()
+        modules.setMode(.enabled, for: .grok)
+        modules.save(to: defaults)
+        defaults.set(["grok": directory.path], forKey: IslandModel.harnessHomesKey)
+        let model = IslandModel(defaults: defaults, installation: .init(installed: [.grok]))
+        let header = NSHostingView(rootView: CompactIslandHeader(model: model, baseHeight: 32, notchWidth: 160))
+        let width = header.fittingSize.width
+        let file = directory.appendingPathComponent("pacer-status.json")
+        try Data(#"""
+        {"version":1,"bots":[
+          {"id":"a","status":"idle"},{"id":"b","status":"scheduled"},{"id":"c","status":"unknown"},
+          {"id":"d","name":"Beacon","status":"active","role":"Editor","currentTask":"Check layout"},
+          {"id":"e","name":"Nova","status":"active","role":"Review"}]}
+        """#.utf8).write(to: file)
+        model.startActivity(.grok)
+        for _ in 0..<100 where model.grokBoard == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let bots = try #require(model.grokBoard?.activeBots)
+        #expect(bots.map(\.name) == ["Beacon", "Nova"])
+        #expect(bots.map(\.summary) == ["Check layout", "Review"])
+        #expect(model.compactBarSnapshot().grokLabel == "Beacon +1")
+        #expect(header.fittingSize.width > width)
+        try FileManager.default.removeItem(at: file)
+        for _ in 0..<750 where model.grokBoard != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.grokBoard == nil)
+        #expect(model.compactBarSnapshot().grokLabel == nil)
+        #expect(header.fittingSize.width == width)
+    }
+
     @Test func boundedBoard() throws {
         let data = Data(#"{"bots":[null,{"id":"x","status":"future"},{"id":"x"}]}"#.utf8)
         let board = try #require(GrokHarness.board(data))

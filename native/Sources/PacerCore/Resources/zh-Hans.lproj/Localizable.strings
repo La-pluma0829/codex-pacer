@@ -1922,7 +1922,8 @@
 "grok.unavailable" = "无法读取 Grok Bot 本地活动。请检查数据文件夹和读取权限。";
 
 "board.title" = "Grok Bot · 全员分工与当前任务";
-"board.note" = "成员状态来自 pacer-status.json，打开本页时每 5 秒检查一次。请留意更新时间，文件可能未及时更新。";
+"board.island" = "Grok Bot · 活跃中";
+"board.note" = "成员状态来自 pacer-status.json，启用模块后每 5 秒检查一次。请留意更新时间，文件可能未及时更新。";
 "board.empty" = "没有可用的成员数据，请检查 Grok Bot 目录中的 pacer-status.json。";
 "board.active" = "正在使用中";
 "board.summary" = "正在使用中的 bot（%ld 个）：%@";

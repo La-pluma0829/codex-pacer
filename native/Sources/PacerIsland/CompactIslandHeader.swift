@@ -78,7 +78,7 @@ struct CompactIslandHeader: View {
         let metrics = snapshot.metrics
         let leading = snapshot.output.leading.compactMap(CompactIslandLayout.Component.init(rawValue:))
         let trailing = snapshot.output.trailing.compactMap(CompactIslandLayout.Component.init(rawValue:))
-        let divided = notchWidth == 0 && !leading.isEmpty && !trailing.isEmpty
+        let divided = notchWidth == 0 && (!leading.isEmpty || snapshot.grokLabel != nil) && !trailing.isEmpty
         return CompactRowLayout(notchWidth: notchWidth, laneGap: metrics.laneGap) {
             lane(leading, alignment: .leading, snapshot: snapshot)
             Rectangle().fill(divided ? PacerPalette.overlay(41 / 255) : .clear)
@@ -88,11 +88,43 @@ struct CompactIslandHeader: View {
     }
     private func lane(_ components: [CompactIslandLayout.Component], alignment: Alignment, snapshot: CompactBarSnapshot) -> some View {
         HStack(spacing: snapshot.metrics.gap) {
+            if alignment == .leading, let label = snapshot.grokLabel {
+                GrokBadge(label: label, size: snapshot.metrics.value)
+            }
             ForEach(components) { component in
                 CompactIslandComponent(model: model, component: component, snapshot: snapshot)
             }
         }.fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: alignment).clipped()
+    }
+}
+
+struct GrokActiveDot: View {
+    var body: some View {
+        Circle().fill(.green).frame(width: 6, height: 6)
+            .shadow(color: .green.opacity(0.65), radius: 3)
+            .accessibilityHidden(true)
+    }
+}
+
+struct GrokBadge: View {
+    let label: String
+    let size: CGFloat
+    var vertical = false
+
+    var body: some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 5))
+        layout {
+            GrokActiveDot()
+            Text(verbatim: label)
+                .font(.system(size: size, weight: .semibold))
+                .lineLimit(vertical ? 2 : 1).minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: vertical ? nil : size * 11, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .fixedSize(horizontal: !vertical, vertical: true)
+        .accessibilityLabel(L10n.text("board.island") + " " + label)
     }
 }
 
@@ -134,6 +166,10 @@ struct CompactIslandStrip: View {
         let scale = snapshot.stripWidth / Self.previousWidth
         return VStack(spacing: 5 * scale) {
             CompactIslandComponent(model: model, component: .activity, snapshot: snapshot, vertical: true, magnification: scale)
+            if let label = snapshot.grokLabel {
+                GrokBadge(label: label, size: 10 * scale, vertical: true)
+                    .frame(width: snapshot.stripWidth - 6)
+            }
             if let diagnosis = model.codexConnectionBanner {
                 shortcut(diagnosis.checkingSince == nil ? "wifi" : "network", label: diagnosis.detail, scale: scale,
                          tint: PacerPalette.attention, action: model.openCodexConnectionBanner)

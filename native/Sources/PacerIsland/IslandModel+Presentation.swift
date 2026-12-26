@@ -23,6 +23,7 @@ struct CompactBarSnapshot {
     let activity: HeaderActivity
     let hasPendingAttention: Bool
     let clock: PriceClock?
+    let grokLabel: String?
     let stripWidth: CGFloat
 
     var metrics: CompactBarMetrics { output.metrics ?? .standard }
@@ -99,7 +100,7 @@ extension IslandModel {
         return CompactBarSnapshot(output: output, context: context,
             activity: tasks.header(singleTask: singleTask, symbol: StatusSymbols.symbol),
             hasPendingAttention: !pendingInputRequests.isEmpty || !tasks.pendingCompletions.isEmpty,
-            clock: wallet.map { .init(wallet: $0, now: context.now) }, stripWidth: stripWidth)
+            clock: wallet.map { .init(wallet: $0, now: context.now) }, grokLabel: grokBoard?.compactLabel, stripWidth: stripWidth)
     }
 
     func compactPresentation(showsStatus: Bool = true, allQuotaProviders: Bool = false) -> CompactBarPresentation.Output {
