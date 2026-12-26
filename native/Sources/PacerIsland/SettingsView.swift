@@ -387,6 +387,32 @@ struct SettingsView: View {
                 options: $componentOptions, deepseekBudgets: $deepseekBudgets,
                 providers: AgentProvider.allCases.filter { moduleEnabled($0) }, openNotifications: { pane = .notifications })
         case .expandedPanel:
+            MainCard(title: L10n.text("side.layout_settings")) {
+                CardRow(title: L10n.text("side.platform_count")) {
+                    Picker(L10n.text("side.platform_count"), selection: Binding(
+                        get: { model.sidePlatformCount }, set: { model.setSidePlatformCount($0) }
+                    )) {
+                        ForEach([2, 4], id: \.self) { count in
+                            Text(L10n.text("side.platform_choice", count)).tag(count)
+                        }
+                    }
+                    .labelsHidden().pickerStyle(.segmented).frame(width: 158)
+                }
+                if model.sideQuotaProviders.count > 1 {
+                    ForEach(model.sidePlatforms, id: \.self) { provider in
+                        CardRow(title: L10n.text("side.replace_platform", provider.displayName)) {
+                            Picker(L10n.text("side.replace_platform", provider.displayName), selection: Binding(
+                                get: { provider }, set: { model.replaceSidePlatform(provider, with: $0) }
+                            )) {
+                                ForEach(model.sideQuotaProviders, id: \.self) { option in
+                                    Text(option.displayName).tag(option)
+                                }
+                            }
+                            .labelsHidden().frame(width: 158)
+                        }
+                    }
+                }
+            }
             SettingsExpandedPanelPane(savedLayout: $panelLayout, options: $panelOptions, selection: $panelSelection,
                 quotaStyle: $quotaStyle, showsAppButtons: $showsAppButtons,
                 providers: AgentProvider.allCases.filter { moduleEnabled($0) },
@@ -445,6 +471,7 @@ struct SettingsView: View {
                     ProviderQuotaRow(model: model, provider: provider, openHistory: { pane = .history })
                 }
             }
+            if provider == .codex { LocalHistoryCard(model: model, provider: .codex) }
             MainCard(title: L10n.text("main.section.display")) {
                 if provider == .codex {
                     let setup = codexProgressRing ? model.codexProgressSetup : nil

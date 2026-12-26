@@ -20,8 +20,16 @@ struct SettingsHarnessSections: View {
 
     var body: some View {
         MainCard(title: L10n.text("main.section.status")) {
-            ModuleMonitoringRow(monitoring: model.harnessMonitoring(provider), help: model.localHarnessHome(provider)?.path,
-                                rescan: { model.refreshLocalHarness(provider) })
+            if provider == .grok {
+                let monitoring = model.harnessMonitoring(provider)
+                ModuleStatusRow(title: L10n.text("grok.monitor"), state: monitoring.text, tone: monitoring.tone,
+                                help: model.localHarnessHome(provider)?.path, detail: model.grokOperationText) {
+                    Button(L10n.text("settings.rescan")) { model.refreshLocalHarness(provider) }.buttonStyle(.main)
+                }
+            } else {
+                ModuleMonitoringRow(monitoring: model.harnessMonitoring(provider), help: model.localHarnessHome(provider)?.path,
+                                    rescan: { model.refreshLocalHarness(provider) })
+            }
             if descriptor.hasQuotaWindows {
                 CardRow(title: L10n.text("provider.account")) {
                     if model.fullQuota(provider)?.accountScope != nil {
@@ -48,10 +56,14 @@ struct SettingsHarnessSections: View {
                 HarnessUsageRow(connection: connection, settings: model.creditSettings(provider), now: model.now)
             }
         }
+        if provider == .grok { LocalHistoryCard(model: model, provider: .grok) }
         // While the ring needs steps or has a problem, its card stands alone;
         // ready or off, it is one row like any other service's ring.
         let guideOpen = descriptor.progressConnector && ProgressGuideRows.opens(ProgressGuideRows.guide(model, provider, isOn: showsProgress))
         MainCard(title: L10n.text("main.section.display")) {
+            if provider == .grok {
+                CardRow(title: L10n.text("grok.scope"))
+            }
             if let groups = descriptor.quotaGroups {
                 CardPicker(title: L10n.text(groups.labelPrefix + ".group"), selection: Binding(
                     get: { model.selectedGroup(provider, groups) },

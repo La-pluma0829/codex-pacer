@@ -56,6 +56,10 @@ public enum DeepSeekPricing {
     /// Estimated cost in CNY, or nil for a model without a known price.
     public static func cost(model: String?, usage: DeepSeekUsage, at date: Date) -> Double? {
         guard let model, let rate = rate(for: model) else { return nil }
+        return cost(rate: rate, usage: usage, at: date)
+    }
+
+    static func cost(rate: Rate, usage: DeepSeekUsage, at date: Date) -> Double? {
         let multiplier = isPeak(at: date) ? 2.0 : 1.0
         let missed = Double(usage.input + usage.cacheWrite), hit = Double(usage.cacheRead), output = Double(usage.output)
         return (missed * rate.cacheMiss + hit * rate.cacheHit + output * rate.output) * multiplier / 1_000_000

@@ -130,5 +130,11 @@ public enum HarnessRegistry {
         return left == right ? a.rawValue < b.rawValue : left < right
     }
 
-    package static let localHarnesses: [LocalHarnessDefinition] = [WorkBuddyHarness.china, WorkBuddyHarness.international, AntigravityHarness.definition]
+    package static let localHarnesses: [LocalHarnessDefinition] = {
+        var definitions = [WorkBuddyHarness.china, WorkBuddyHarness.international, AntigravityHarness.definition]
+        #if os(macOS)
+        definitions.append(GrokHarness.definition)
+        #endif
+        return definitions
+    }()
 }

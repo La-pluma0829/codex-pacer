@@ -80,13 +80,15 @@ These apply to every provider, transport and diagnostic:
 - Pacer is a passive observer. It never starts or resumes a turn, answers an approval, sends a prompt, or replaces a client's connection. Opening a conversation supplies no prompt.
 - Source silence, a dropped connection or a missing file makes activity unconfirmed. It never invents a completion or an interruption.
 
+Mac's opt-in Codex connection check queries the retry log for active local thread IDs with bounded read-only SQLite lookups. The query projects retry timestamps and recognized service identifiers. Turn and output boundaries come from the activity projection. A repeat in the current 30-second window triggers a credential-free HTTPS probe and only one notice until new output. A verified loopback FlClash controller can perform a single-node check when the live connection identifies a Codex executable and a unique node for the observed service. The probe sends neither task metadata nor Codex credentials. A configured local HTTP proxy or the system route is used when the confirmed-node check is unavailable.
+
 ## Providers and modules
 
 `HarnessRegistry` gives each module a stable ID, display name, brand colors, website, balance kind (quota windows, wallet or account credits) and capabilities; code asks for a capability with `HarnessRegistry.ids(where:)` instead of listing IDs. `ProviderModules` stores automatic, enabled or disabled per module, and every module defaults to automatic. Automatic checks for installed apps without launching them or opening credentials; a local module also counts as installed when its data file exists in the default or a chosen folder.
 
 `ModuleLibrary` marks a module prominent when it is found or turned on explicitly. Both hosts list prominent modules in the settings sidebar, followed by the **Module Library** page, which groups all supported modules by detection. Onboarding folds the remaining modules. See the [Harness design](harness-framework-design.md) for the descriptor, string families and the checklist for adding a module.
 
-Both hosts register activity adapters for Codex, Claude, DeepSeek and WorkBuddy. The Mac also registers Antigravity. The same adapter table handles startup, discovery, refresh, source changes, sleep and shutdown. Each adapter keeps its own data collection and reports the tasks and pending requests it can verify. `ActivityApplicationState` handles visibility, retention and notices. Codex combines rollout and stream data in `CodexActivityInput`. The host and monitor check source versions before publishing.
+Both hosts register activity adapters for Codex, Claude, DeepSeek and WorkBuddy. The Mac also registers Antigravity and Grok Bot. The same adapter table handles startup, discovery, refresh, source changes, sleep and shutdown. Each adapter keeps its own data collection and reports the tasks and pending requests it can verify. `ActivityApplicationState` handles visibility, retention and notices. Codex combines rollout and stream data in `CodexActivityInput`. The host and monitor check source versions before publishing.
 
 For a new local task source, add a monitor and register a `LocalHarnessDefinition`. Both hosts supply files, events and a clock through `LocalHarnessIO`. The shared adapter handles monitor calls. `HarnessActivitySources` binds the source, suppresses historical alerts and recovers from a gap. Existing collectors can submit a complete snapshot with the history and identity rules they already enforce. Add a host route when the provider exposes an exact conversation destination. See the [Harness design](harness-framework-design.md) and [WorkBuddy example](windows-engine.md#workbuddy).
 
@@ -94,7 +96,30 @@ The task header shows an app button for each enabled module whose desktop app re
 
 Both hosts load the provider app icons from the same `PacerCore/Resources/provider-*.png` files. The Codex and Claude artwork comes from their desktop distributions. The Antigravity image comes from its Mac app icon. The DeepSeek and WorkBuddy images come from the icons embedded in their Windows executables. [Codex](https://openai.com/index/introducing-the-codex-app/) · [Claude](https://claude.com/download) · [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.md) · [WorkBuddy](https://cloud.tencent.com/act/pro/workbuddy)
 
-The expanded island's app buttons and their More menu entries use the transparent `provider-*-outline.png` files. The Antigravity outline traces the arch inside the app icon. The other outlines were generated from public app icons. The strokes follow each control's foreground color.
+The expanded island's app buttons and their More menu entries use the transparent `provider-*-outline.png` files. The Antigravity outline traces the arch inside the app icon. Grok Bot uses an original G monogram for both sizes. The other outlines were generated from public app icons. The strokes follow each control's foreground color.
+
+### Grok Bot on Mac
+
+The macOS registry adds `grok` for Grok Bot (`com.anysphere.sand`, team `DCNK4UB866`). The app button opens the signed app without a conversation route. Data folder precedence is Settings, `GROK_CONFIG_DIR`, then `~/.grokbot`. No hook, progress target, browser profile, credential or network client is needed.
+
+`GrokMonitor` watches the folder and `local-exec-daemon.log` with a 60-second fallback. On a changed stamp, MacFileSystem opens a regular file without following the final link, checks identity and size and returns at most the last 256 KiB. Ignore cut lines and records over 16 KiB. Decode only the event discriminator, frame kind, outcome, start time and duration. The latest complete `sand.local_exec_daemon.span` by end time supplies a local command, upload or tool result. An empty or unrecognized tail has no result. Rotation and removal clear stale observations.
+
+`HarnessActivity.latestOperation` carries only type, outcome and end time through baselines and deltas to the overview, module page and island menu. A tool asking for approval does not establish a pending request. A finished operation does not establish a completed turn. Never infer session identity, progress or account quota from daemon timing or timeout budgets. The desktop status file has process and sign-in metadata only and is not monitored.
+
+The independent team board reads `pacer-status.json` every five seconds only while the enabled Grok module page is visible. It uses the same resolved home as the daemon reader. A regular file of at most 256 KiB is opened with no final symlink following. Reject a linked home, invalid JSON, unsupported versions and arrays over 256 entries. Missing version and string "1" are accepted for earlier producers. A minimal v1 example with all display fields follows.
+
+```json
+{"version":1,"updatedAt":"2026-12-24T09:00:00Z","bots":[{"id":"example","name":"Example","role":"Review","status":"scheduled","currentTask":"Check layout","updatedAt":"2026-12-24T17:00:00+08:00"}]}
+```
+
+An ID is required and unique (first valid row wins). Missing names fall back to IDs. Missing optional text or invalid ISO timestamps stay unavailable. Unknown status values stay unknown. Only `active`, `idle` and `scheduled` have defined meanings. The producer owns freshness. Never merge this data with operation outcomes, publish notifications or persist titles and task text.
+
+### Local usage history on Mac
+
+The enabled module page starts a cancellable background scan of the five most recently modified logs. An explicit scan covers up to 512 logs. Discovery visits up to 16,384 entries with a 4,096-entry directory cap. Reads use the platform regular-file port with a 128 MiB input limit per file. Compressed input uses ZstdFrameDecoder with a 128 MiB output ceiling, 65,536 frames and 4 MiB line prefixes. Skip incomplete or corrupt frame sets. DeepSeek rejects truncated lines. Codex ignores unrelated long lines and suppresses deltas on damaged usage events. Results stay in view memory and are discarded when the source changes. Demo and disabled modules do no history IO.
+
+- Codex reads `sessions/**/rollout-*.jsonl[.zst]` through three directory levels and joins session metadata to the latest matching `thread_name` in `session_index.jsonl` (16 MiB). Start comes from session metadata and end from the last observed turn boundary or usage event. Use the last valid cumulative counts once. For each 300 or 10,080 minute window, require a pre-usage null-info or zero-total snapshot, measured usage, a terminal turn, monotonic percentages and the same unexpired reset timestamp and pool throughout. A delta is the observed change in account percentage points. Concurrent activity and reporting delays preclude attributing it exclusively to a thread.
+- DeepSeek reads v4 logs independently of the live eight-day cursor. Group by file and turn, deduplicate response IDs and use projected message source and usage fields. Input includes cache writes and reads, with reads also displayed separately. Apply DeepSeekPricing at each response time. Only history accepts optional per-family hit/miss/output overrides in CNY per million, with the same peak schedule. Incomplete turns, incomplete responses and unknown providers or models have no estimate. Separate agents and tool charges are outside this estimate. For a matching balance source, subtract the first reading at or after the end from the last reading at or before the start, each within five minutes. This account-wide change can include top-ups and unrelated charges. No network request is made for history.
 
 ### Antigravity on Mac
 

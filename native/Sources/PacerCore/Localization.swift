@@ -58,7 +58,12 @@ public enum L10n {
     public static let language = LanguagePreference.load().resolved()
     public static var locale: Locale { language.locale }
 
-    public static let sharedResourceBundle: Bundle = Bundle.module
+    // SwiftPM command-line builds can look beside the app instead of in Contents/Resources.
+    public static let sharedResourceBundle: Bundle = {
+        if let url = Bundle.main.url(forResource: "CodexPacerIsland_PacerCore", withExtension: "bundle"),
+           let embedded = Bundle(url: url) { return embedded }
+        return Bundle.module
+    }()
     private final class Snapshot: @unchecked Sendable {
         let bundle: Bundle
         let catalog: BundleLocalizationCatalog

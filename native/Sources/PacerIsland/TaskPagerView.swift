@@ -7,16 +7,22 @@ struct TaskPagerView: View {
     var language: AppLanguage = L10n.language
     /// The task list opens the panel and carries its buttons after the page controls.
     var actions = true
+    var maximumRows: Int?
+    var activeOnly = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: Int?
     @State private var direction: CGFloat = 1
     private var rowHeight: CGFloat { TaskRowView.height(model.panelOptions.rowStyle) }
     private let rowSpacing: CGFloat = 2
 
-    private var tasks: [SessionActivity] { model.taskPresentation.visibleActivities }
-    private var pagination: TaskPagination { model.taskPresentation.pagination }
+    private var rows: [ActivityTaskRowPresentation] { activeOnly ? model.activeSideTaskRows : model.taskPresentation.rows }
+    private var tasks: [SessionActivity] { rows.map(\.activity) }
+    private var pagination: TaskPagination {
+        let full = model.taskPresentation.pagination
+        return TaskPagination(itemCount: rows.count, pageSize: min(full.pageSize, maximumRows ?? full.pageSize))
+    }
     private var currentPage: Int { pagination.clampedPage(page ?? model.alertTaskPage ?? 0) }
-    private var pageRows: [ActivityTaskRowPresentation] { Array(model.taskPresentation.rows[pagination.range(on: currentPage)]) }
+    private var pageRows: [ActivityTaskRowPresentation] { Array(rows[pagination.range(on: currentPage)]) }
     /// Every page keeps a full page's height; a page whose Claude tasks list
     /// Codex for Claude runs grows by their lines.
     private var pageHeight: CGFloat {
@@ -33,7 +39,8 @@ struct TaskPagerView: View {
     }
 
     func header(on currentPage: Int) -> some View {
-        IslandSectionHeader(title: L10n.text("layout.group.tasks", language: language), detail: model.taskPresentation.taskCountText) {
+        IslandSectionHeader(title: L10n.text(activeOnly ? "side.active_tasks" : "layout.group.tasks", language: language),
+                            detail: activeOnly ? tasks.count.formatted() : model.taskPresentation.taskCountText) {
             if pagination.isPaginated {
                 HStack(spacing: 2) {
                     pageButton(delta: -1, enabled: currentPage > 0, symbol: "chevron.left", title: L10n.text("activity.previous_page"))
@@ -56,6 +63,17 @@ struct TaskPagerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             header(on: currentPage)
+            if let banner = model.codexConnectionBanner {
+                Button(action: model.openCodexConnectionBanner) {
+                    Label(banner.detail, systemImage: "network")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(PacerPalette.secondary)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(L10n.text("codex.network.open_task"))
+            }
             ForEach(model.progressGuideHints, id: \.provider) { hint in
                 ProgressGuideHint(text: hint.summary, language: language,
                                   open: { model.openSettings(for: hint.provider) },

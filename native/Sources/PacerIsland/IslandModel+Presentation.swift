@@ -102,12 +102,13 @@ extension IslandModel {
             clock: wallet.map { .init(wallet: $0, now: context.now) }, stripWidth: stripWidth)
     }
 
-    func compactPresentation(showsStatus: Bool = true) -> CompactBarPresentation.Output {
-        compactPresentation(showsStatus: showsStatus, context: compactInputs().context, singleTask: ActivityBadgeSingleTask(defaults: defaults))
+    func compactPresentation(showsStatus: Bool = true, allQuotaProviders: Bool = false) -> CompactBarPresentation.Output {
+        compactPresentation(showsStatus: showsStatus, context: compactInputs().context,
+            singleTask: ActivityBadgeSingleTask(defaults: defaults), allQuotaProviders: allQuotaProviders)
     }
 
     private func compactPresentation(showsStatus: Bool, context: CompactBarContext,
-                                     singleTask: ActivityBadgeSingleTask) -> CompactBarPresentation.Output {
+                                     singleTask: ActivityBadgeSingleTask, allQuotaProviders: Bool = false) -> CompactBarPresentation.Output {
         var layout = compactLayout
         if !showsStatus { layout.hide(.status) }
         let options = CompactBarPresentation.Options(singleTask: singleTask,
@@ -122,15 +123,16 @@ extension IslandModel {
                 // A present empty or unknown preference previously meant no ring.
                 return AgentProvider(rawValue: saved).map(CompactBarPresentation.RingChoice.init(provider:)) ?? .none
             })
-        let choices = compactComponentOptions
+        var choices = compactComponentOptions
+        if allQuotaProviders { choices.quotaMultiple = .pair }
         let request = CompactBarPresentation.Request(providers: enabledProviders, options: options,
             context: context, attached: isAttached, strip: sideDock != nil, componentOptions: choices.json,
             size: compactBarSize.rawValue)
-        if let cached = compactPresentationCache[showsStatus], cached.layout == layout, cached.request == request { return cached.output }
+        if !allQuotaProviders, let cached = compactPresentationCache[showsStatus], cached.layout == layout, cached.request == request { return cached.output }
         guard let output = CompactBarPresentation.project(request, layout: layout, components: choices) else {
             return .empty
         }
-        compactPresentationCache[showsStatus] = (layout, request, output)
+        if !allQuotaProviders { compactPresentationCache[showsStatus] = (layout, request, output) }
         return output
     }
 
@@ -153,6 +155,9 @@ extension IslandModel {
         if alertTaskID != nil, !layout.blocks.contains(.tasks) { layout.blocks.insert(.tasks, at: 0) }
         return ExpandedPanelPresentation.sections(layout: layout, providers: Set(enabledProviders), options: panelOptions,
             budgetDial: deepseekShowsBudgetDial)
+    }
+    var activeSideTaskRows: [ActivityTaskRowPresentation] {
+        taskPresentation.rows.filter { $0.phase == .running || $0.phase == .waitingForInput }
     }
 
     /// The History pane draws the cycle chart itself; it reads only the text here. Labeling

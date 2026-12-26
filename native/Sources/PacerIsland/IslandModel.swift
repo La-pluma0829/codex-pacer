@@ -91,6 +91,7 @@ final class IslandModel: ObservableObject {
             }
             scheduleRateExpiry()
             updateCollapsedVisibility()
+            syncCodexConnectionDiagnostics()
         }
     }
     var compactPresentationCache: [Bool: (layout: CompactIslandLayout, request: CompactBarPresentation.Request, output: CompactBarPresentation.Output)] = [:]
@@ -320,6 +321,15 @@ final class IslandModel: ObservableObject {
     var quotaProviders: [AgentProvider] {
         enabledProviders.filter { HarnessRegistry.descriptor(for: $0)?.hasQuotaDisplay == true }
     }
+    var grokOperationText: String {
+        let reading = localHarnessActivities[.grok]
+        if reading?.status == .unavailable { return L10n.text("grok.unavailable") }
+        guard reading?.status == .ready, let operation = reading?.latestOperation else { return L10n.text("grok.empty") }
+        return L10n.text("grok.latest", L10n.text("grok.kind." + operation.kind.rawValue),
+                         L10n.text("grok.result." + operation.outcome.rawValue),
+                         L10n.format(operation.ended, .dateTime.year().month().day().hour().minute().second()))
+    }
+
     func localHarnessStatus(_ provider: AgentProvider) -> HarnessSourceStatus? { localHarnessActivities[provider]?.status }
     /// A module's last week of credits from its local usage, nil until two
     /// finished days have some.
@@ -692,7 +702,10 @@ final class IslandModel: ObservableObject {
 
     /// A local harness's data folder.
     func harnessMonitoring(_ provider: AgentProvider) -> ModuleMonitoring {
-        .harness(localHarnessStatus(provider), detected: providerDetected(provider), sessions: localRunningSessions(provider))
+        if provider == .grok, localHarnessStatus(provider) == .unavailable {
+            return .init(.unreadable, detail: L10n.text("grok.unavailable"), action: .rescan)
+        }
+        return .harness(localHarnessStatus(provider), detected: providerDetected(provider), sessions: localRunningSessions(provider))
     }
 
     /// The ChatGPT account Codex is signed in to, as its quota read shows it.
@@ -1485,7 +1498,11 @@ final class IslandModel: ObservableObject {
     }
     /// The docked corner while the island floats as a vertical strip; nil for
     /// the centered bar and notch attachment.
-    @Published var sideDock: IslandPosition?
+    @Published var sideDock: IslandPosition? {
+        didSet {
+            if (oldValue == nil) != (sideDock == nil) { measuredContentHeight = nil }
+        }
+    }
     /// A bar placed low on the screen, or docked at its bottom, opens upward.
     @Published var opensUp = false
     /// The screen edge a docked island touches; its corners there stay square.
@@ -1562,6 +1579,11 @@ final class IslandModel: ObservableObject {
     /// The mouse-up that ends a drag must not also pin the island or open a task.
     func barClicked(_ component: CompactIslandLayout.Component? = nil) {
         guard !islandMoving, Date().timeIntervalSince(moveEndedAt) > 0.3 else { return }
+        if sideDock != nil {
+            if expanded, pinned { close() }
+            else { pinned = true; setExpanded(true); onFocusRequested?() }
+            return
+        }
         if expandMode == .click {
             guard !interactionSuspended else { return }
             if expanded { close() }
@@ -1578,7 +1600,7 @@ final class IslandModel: ObservableObject {
     @Published var topHeight: CGFloat = 36
     @Published var baseHeaderHeight: CGFloat = 36
     /// Width of the bar turned on its side at a docked edge, for the bar size.
-    @Published var stripWidth: CGFloat = IslandGeometry.stripWidth
+    @Published var stripWidth: CGFloat = CompactIslandStrip.width
     var onLayoutChange: (() -> Void)?
     /// The collapsed bar's corners: an attached or edge-docked bar keeps its
     /// free corners at the size's radius, a floating one is a full capsule and
@@ -1708,7 +1730,36 @@ final class IslandModel: ObservableObject {
     private(set) var measuredCompactWidth: CGFloat = 0
     private var measuredStripHeight: CGFloat?
     /// The docked strip follows its stacked components, as the bar's width does.
-    var stripHeight: CGFloat { measuredStripHeight ?? 132 }
+    var stripHeight: CGFloat { measuredStripHeight ?? CompactIslandStrip.initialHeight }
+    var sidePlatformCount: Int {
+        if demo, defaults.object(forKey: "sidePlatformCount") == nil,
+           demoArguments?.contains("--demo-side-four") == true { return 4 }
+        return defaults.integer(forKey: "sidePlatformCount") == 4 ? 4 : 2
+    }
+    private var sidePlatformOrder: [AgentProvider] {
+        let saved = (defaults.stringArray(forKey: "sidePlatformOrder") ?? []).compactMap(AgentProvider.init(rawValue:))
+        let available = Set(sideQuotaProviders)
+        var seen: Set<AgentProvider> = []
+        return (saved + sideQuotaProviders).filter { available.contains($0) && seen.insert($0).inserted }
+    }
+    var sideQuotaProviders: [AgentProvider] {
+        enabledProviders.filter { HarnessRegistry.descriptor(for: $0)?.balance != nil }
+    }
+    var sidePlatforms: [AgentProvider] { Array(sidePlatformOrder.prefix(sidePlatformCount)) }
+    func setSidePlatformCount(_ count: Int) {
+        guard count == 2 || count == 4, count != sidePlatformCount else { return }
+        defaults.set(count, forKey: "sidePlatformCount")
+        measuredContentHeight = nil
+        objectWillChange.send()
+        onLayoutChange?()
+    }
+    func replaceSidePlatform(_ old: AgentProvider, with new: AgentProvider) {
+        var order = sidePlatformOrder
+        guard let current = order.firstIndex(of: old), let replacement = order.firstIndex(of: new) else { return }
+        order.swapAt(current, replacement)
+        defaults.set(order.map(\.rawValue), forKey: "sidePlatformOrder")
+        objectWillChange.send()
+    }
     func updateMeasuredStripHeight(_ height: CGFloat) {
         guard height.isFinite, height > 0 else { return }
         let rounded = max(56, ceil(height))
@@ -2024,6 +2075,12 @@ final class IslandModel: ObservableObject {
     }
     private var lastClaudeDiscovery = Date.distantPast
     lazy var notifications = NotificationDelivery(defaults: defaults)
+    var codexConnectionTask: Task<Void, Never>?
+    var codexConnectionHome: URL?
+    var codexConnectionAlerts: [CodexConnectionTurn: Date] = [:]
+    @Published var codexConnectionBanner: CodexConnectionBanner? {
+        didSet { if sideDock != nil, oldValue != codexConnectionBanner { onLayoutChange?() } }
+    }
     private var attention: AttentionPolicy {
         get { activityState.codexAttention }
         set { activityState.codexAttention = newValue }
@@ -2370,6 +2427,7 @@ final class IslandModel: ObservableObject {
     func prepareForSleep() async {
         let plan = lifecycle.prepareForSleep()
         guard plan.actions.contains(.suspendSources) else { return }
+        stopCodexConnectionDiagnostics()
         sleepGeneration += 1
         // Credits stay through sleep; a failed read after waking dims them, and notices stay as they were.
         dismissAlert()
@@ -2449,7 +2507,7 @@ final class IslandModel: ObservableObject {
         let work: DispatchWorkItem
         if entered {
             if expanded { alertHandoff = false }
-            guard expandMode == .hover, !expanded else { return }
+            guard sideDock == nil, expandMode == .hover, !expanded else { return }
             guard showsHiddenIsland else { setExpanded(true); return }
             hiddenHoverFeedback = true
             onLayoutChange?()
@@ -3461,6 +3519,7 @@ final class IslandModel: ObservableObject {
         flushDeepSeekHistory()
         let plan = lifecycle.shutdown()
         guard plan.actions.contains(.stopSources) else { return }
+        stopCodexConnectionDiagnostics()
         harnessAccounts.values.forEach { $0.stop() }
         desktopApplicationScan?.cancel()
         dismissAlert(); clock?.invalidate(); clock = nil; cancelHover()
@@ -3561,6 +3620,7 @@ final class IslandModel: ObservableObject {
     }
     private func tick() {
         redrawClock()
+        syncCodexConnectionDiagnostics()
         harnessMaintenance()
         performLifecycle(lifecycle.tick(.init(now: now, expanded: visiblyExpanded,
             lastRemoteDiscovery: lastRemoteDiscovery, lastClaudeDiscovery: lastClaudeDiscovery,
@@ -3632,6 +3692,13 @@ final class IslandModel: ObservableObject {
         guard demo, !sleeping, !stopped else { return }
         redrawClock(demoClock())
         let tasks = DemoScenario.alertTasks(at: now)
+        if sample == .connection, let task = tasks.first(where: { $0.provider == .codex }) {
+            demoActivities.removeAll { $0.id == task.id }
+            demoActivities.append(task)
+            applyDemoSnapshot()
+            showDemoCodexConnection(task)
+            return
+        }
         var policy = AttentionPolicy()
         _ = policy.activityNotices(tasks, at: now)
         var notices: [IslandNotice] = []

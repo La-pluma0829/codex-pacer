@@ -20,7 +20,7 @@ The first time you open Codex Pacer, a short guide walks you through it:
 1. What the collapsed bar shows, and that you can change its look, place and contents.
 2. How to read a task: its progress ring, context usage, status, speed, time, model and effort.
 3. **Island**, which sits at the top center of the screen around the notch, or **Free Move**, which you drag anywhere; then whether it hides when collapsed, how it opens, and pop-up alerts.
-4. Which services to follow: Codex, Claude, DeepSeek, Antigravity and WorkBuddy (and WorkBuddy AI, the international version, if you have it). Pacer turns on the ones it finds on this computer; the others wait under **more not found on this computer**.
+4. Which services to follow: Codex, Claude, DeepSeek, Antigravity and WorkBuddy (and WorkBuddy AI, the international version, if you have it). On Mac you can also choose Grok Bot. Pacer turns on the ones it finds on this computer; the others wait under **more not found on this computer**.
 5. Allowing Pacer in Codex (when Codex is on), progress rings, notifications, opening at login, and a shortcut to customize the collapsed bar.
 
 You can open the guide again from **Help & Updates**. After each update, a short **What's New** note shows the highlights once.
@@ -56,6 +56,8 @@ Open **Layout → Collapsed Bar**. Drag items on the live preview to reorder the
 
 To move the island, choose **Free Move** in **Position**, then drag the bar by its status area. Release it near a screen edge and it snaps there. **Return to Top Center** puts it back. If you move it often, you can add this button to the expanded island's header. Open **Layout → Expanded Panel**, select **Buttons**, and turn on **Return to Top Center**. With several displays, each one remembers its own place.
 
+On Mac, docking to the left or right keeps the task ring and shortcuts inside one capsule. Click it to open a portrait panel with running tasks above platform usage. Set the number and choice of platforms in **Layout → Expanded Panel**. With four, the cards are shorter and the task area shows at most two tasks per page.
+
 ## The expanded island
 
 ![The expanded island: three tasks with their progress rings, speed and model, above the quota rings](assets/hero.png)
@@ -67,7 +69,7 @@ All your tasks share one list. Tasks that need you come first, then running task
 - **A task whose status is unconfirmed** (Pacer lost track of it, for example because the app running it quit or crashed) clears the same way: open it, or use **Mark All as Read**. It comes back if the task starts working again.
 - **Each subagent has a dot.** The provider’s color means running, the attention color means it’s waiting for you, red means it failed, and grey means it ended. A one-line task shows up to five dots and a two-line task shows eight. While the task works, the two-line view lists up to three subagents, showing active ones first and then the most recently ended. The rest share a summary line. Only working subagents contribute to the task’s speed.
 - Claude subagents show their description, with a tag for a specialized agent’s type. Codex subagents show their task name as a tag, as Codex lists them, followed by what they are doing now; a role other than the default adds a second tag. Each line shows live speed, time, and the model with its reasoning level when available. Once it ends, the outcome replaces the speed. Codex for Claude runs carry a task, review or resume tag. On Mac, the panel widens first. If space is still tight, the title shortens, then the model and time drop away in that order. The speed stays visible.
-- **App buttons** in the header open Codex, Claude, DeepSeek Harness, WorkBuddy or Antigravity directly. Buttons you take out of the header wait in the **⋯** menu, beside **Refresh** and **Quit**.
+- **App buttons** in the header open Codex, Claude, DeepSeek Harness, WorkBuddy or Antigravity directly. On Mac they can also open Grok Bot. Buttons you take out of the header wait in the **⋯** menu, beside **Refresh** and **Quit**.
 - With more tasks than fit on a page (three by default), use the arrows to page through them.
 
 ### Arranging the panel
@@ -124,6 +126,15 @@ Spend made elsewhere on your account, such as web searches or another device, is
 
 ## Services
 
+**Grok Bot on Mac.** Turn on Grok Bot in the Module Library. Open **⋯** on the expanded island or the Grok Bot page to see the last recorded local command, upload or tool call, its result and time. An approval request may already have been handled. Check Grok Bot for the conversation, progress and quota. If you moved its data, select the folder under **Custom Locations** and rescan. No separate sign-in is needed. If Pacer cannot verify the app signature, the shortcut stays hidden. You can still view local activity.
+
+On the Grok Bot settings page, **Team and current tasks** lists names, roles, current tasks and reported states (Active, Idle or Scheduled). Pacer checks `pacer-status.json` every five seconds while the page is open. Check the update time. Your team needs to keep the file current. The folder you select takes priority over `GROK_CONFIG_DIR`, then `~/.grokbot`. The last local operation remains available separately.
+
+**Usage per run on Mac.** Open an enabled Codex or DeepSeek module in Settings. Refresh after a run. The page starts with the five most recently changed logs. Choose **Scan history** for up to 512 logs and **Show more** for older rows.
+
+- **Codex** shows the session title when available, observed times and cumulative tokens, including cached input. Plain and compressed logs are supported. The 5-hour and weekly values show changes in account usage in percentage points. These may include other sessions. A dash means there was no reliable comparison, for example after a reset or when the first reading already included usage.
+- **DeepSeek** lists turns separately. Estimated token costs exclude tools and other agents. Under **Edit prices for history**, enter cache hit / miss / output prices per million tokens and save. Clear the fields to use the built-in rates. A missing response count, unknown model or unfinished turn can prevent an estimate. A balance change needs account readings within five minutes before and after the turn and can include other charges or top-ups. Check the provider bill for actual charges.
+
 **Codex.** Pacer finds the Codex app or CLI on its own. Tasks from apps that embed Codex show that app's name; hide them with **Sessions from Other Apps**.
 
 **Claude Code.** Task tracking sets itself up when the Claude module is on. Restart running Claude Code sessions once afterwards. With **Show Claude cloud Projects** on, Pacer also follows your cloud Project threads and tells you when one ends or waits for you.
@@ -177,6 +188,12 @@ Click the gear in the expanded island to open the main window.
 | **Help & Updates** | Updates, What's New and help. |
 
 Changes apply right away. When an update is available, it shows in the sidebar and on Overview; **Update and Restart** installs it.
+
+### Codex connection diagnostics on Mac
+
+In Notifications, turn on **Probe after repeated reconnects**. If the same local Codex task retries its connection twice within 30 seconds, Pacer checks HTTPS and shows the result on the island. Click the result to reopen the task. System notifications use your existing notification settings. A task that resumes output or ends during the check will not raise an alert.
+
+Pacer checks an identifiable Codex connection's FlClash node when the existing local controller can confirm it. Otherwise it uses the system route or the local HTTP proxy port you enter. A response time describes the probe; the original Codex connection can still have trouble.
 
 ## Privacy
 

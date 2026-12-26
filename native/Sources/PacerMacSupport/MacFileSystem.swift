@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import PacerCore
 
-public struct MacFileSystem: CodexHookInspectionFiles {
+public struct MacFileSystem: CodexHookInspectionFiles, RegularTailReader {
     public init() {}
     public func resolvedDirectory(_ url: URL) -> URL {
         guard let path = realpath(url.path, nil) else { return url }
@@ -44,6 +44,22 @@ public struct MacFileSystem: CodexHookInspectionFiles {
         try handle.seek(toOffset: offset)
         return try handle.read(upToCount: maximumBytes) ?? Data()
     }
+    package func regularTail(_ url: URL, stamp: PlatformFileMetadata, limit: Int) throws -> Data {
+        let descriptor = try Self.openForInspection(url)
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              "\(info.st_dev):\(info.st_ino)" == stamp.identity, info.st_size == stamp.size else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        let count = Int(min(stamp.size, UInt64(limit)))
+        try handle.seek(toOffset: stamp.size - UInt64(count))
+        let bytes = try handle.read(upToCount: count) ?? Data()
+        guard bytes.count == count, metadata(url) == stamp else { throw CocoaError(.fileReadUnknown) }
+        return bytes
+    }
+
     public func readRegularFile(_ url: URL, maximumBytes: Int) throws -> Data {
         let descriptor = try Self.openForInspection(url)
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)

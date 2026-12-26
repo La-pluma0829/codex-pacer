@@ -28,7 +28,7 @@ final class PanelController: NSObject {
     private var anchor = IslandGeometry.Anchor.topCenter
     /// The collapsed bar's two shapes from the last layout, for Free Move.
     private var headerSize = CGSize(width: 300, height: 38)
-    private var stripSize = CGSize(width: IslandGeometry.stripWidth, height: 132)
+    private var stripSize = CGSize(width: CompactIslandStrip.width, height: CompactIslandStrip.initialHeight)
     private struct Move {
         /// The pointer's place on the bar, as fractions from its top left.
         var grab: CGPoint
@@ -106,7 +106,8 @@ final class PanelController: NSObject {
             }
         }) { monitors.append(monitor) }
         if let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
-            if let self, self.model.expandMode == .click, self.move == nil, self.model.expanded || self.model.pinned,
+            if let self, self.model.expandMode == .click || self.model.sideDock != nil,
+               self.move == nil, self.model.expanded || self.model.pinned,
                Self.isOutsideIsland(event.window, panel: self.panel, preview: self.snapPreview) {
                 self.cancelMove()
                 self.model.close()
@@ -117,7 +118,9 @@ final class PanelController: NSObject {
             guard let self else { return event }
             // A drag takes Escape before Escape-to-close.
             if event.keyCode == 53, self.move != nil { self.cancelMove(); return nil }
-            if event.keyCode == 53, event.window === self.panel { self.model.close(); return nil }
+            if event.keyCode == 53, event.window === self.panel {
+                self.model.close(); return nil
+            }
             return event
         }) { monitors.append(monitor) }
         // The panel moves with the pointer, so follow AppKit's events rather
@@ -199,12 +202,17 @@ final class PanelController: NSObject {
         _ = model.arrive(onDisplay: key, name: screen.localizedName, hasNotch: camera.height > 0)
         let screenNotchSize = camera.size
         if model.screenNotchSize != screenNotchSize { model.screenNotchSize = screenNotchSize }
-        let mode: IslandDisplayMode = demoNotch ? .notch : model.displayMode
+        let demoSide: IslandPosition.Side? = model.isDemo
+            ? (CommandLine.arguments.contains("--demo-side-left") ? .left :
+               CommandLine.arguments.contains("--demo-side-right") ? .right : nil)
+            : nil
+        let mode: IslandDisplayMode = demoSide != nil ? .floating : demoNotch ? .notch : model.displayMode
         let layout = mode.layout(safeAreaTop: screenNotchSize.height, hardwareNotchWidth: screenNotchSize.width,
             size: CompactBarSize.load(from: model.defaults))
         if model.isAttached != layout.attached { model.isAttached = layout.attached }
         if model.atHardwareNotch != layout.atHardwareNotch { model.atHardwareNotch = layout.atHardwareNotch }
-        if model.stripWidth != layout.stripWidth { model.stripWidth = layout.stripWidth }
+        let sideWidth = max(CompactIslandStrip.width, layout.stripWidth * CompactIslandStrip.enlargement)
+        if model.stripWidth != sideWidth { model.stripWidth = sideWidth }
         if model.notchWidth != layout.notchWidth { model.notchWidth = layout.notchWidth }
         if model.baseHeaderHeight != layout.topHeight { model.baseHeaderHeight = layout.topHeight }
         let headerHeight = layout.topHeight
@@ -216,19 +224,25 @@ final class PanelController: NSObject {
             leading: 80, trailing: 65,
             contentWidth: model.measuredContentWidth, headerWidth: model.measuredCompactWidth)
         headerSize = CGSize(width: max(1, min(screen.frame.width - 24, collapsedWidth)), height: model.topHeight)
-        stripSize = CGSize(width: layout.stripWidth, height: model.stripHeight)
-        let sidePanelWidth = IslandWidth.sidePanel(contentWidth: model.measuredContentWidth)
+        stripSize = CGSize(width: sideWidth, height: model.stripHeight)
+        let visible = screen.visibleFrame
+        let sideArea = IslandGeometry.sideCapsuleArea(visible)
+        let sideScreen = IslandGeometry.portraitSideSize(in: sideArea)
         let anchor: IslandGeometry.Anchor, dock: IslandPosition?, opensUp: Bool, edge: IslandPlacement.Edge?
         let islandFrame: (Bool) -> CGRect
         let alertOrigin: (CGRect) -> IslandAlertPlacement.Origin
-        if !layout.attached, let placement = IslandPlacement.load(from: model.defaults) {
+        let placement = demoSide.map {
+            IslandPlacement(edge: $0 == .left ? .left : .right, x: 0.5, y: 0.17)
+        } ?? IslandPlacement.load(from: model.defaults)
+        if !layout.attached, let placement {
             // Free Move: the dragged place, opening toward the room it has.
-            let vertical = placement.vertical, visible = screen.visibleFrame, content = model.panelContentHeight
+            let vertical = placement.vertical, content = model.panelContentHeight
+            let area = vertical ? sideArea : visible
             let barSize = vertical ? stripSize : headerSize
-            let width = vertical ? layout.stripWidth + sidePanelWidth : expandedWidth
+            let width = vertical ? sideScreen.width : expandedWidth
             let arranged = { (expanded: Bool) in
-                IslandGeometry.arrange(placement, visible: visible, barSize: barSize, expandedWidth: width,
-                    contentHeight: content, expanded: expanded)
+                IslandGeometry.arrange(placement, visible: area, barSize: barSize, expandedWidth: width,
+                    contentHeight: vertical ? sideScreen.height : content, expanded: expanded)
             }
             let open = arranged(true)
             anchor = open.anchor
@@ -250,9 +264,9 @@ final class PanelController: NSObject {
             }
             islandFrame = { expanded in
                 if let side {
-                    return IslandGeometry.sideFrame(visible: screen.visibleFrame, position: side, stripHeight: self.model.stripHeight,
-                        expanded: expanded, panelWidth: sidePanelWidth, contentHeight: self.model.panelContentHeight,
-                        stripWidth: layout.stripWidth)
+                    return IslandGeometry.sideFrame(visible: sideArea, position: side, stripHeight: self.model.stripHeight,
+                        expanded: expanded, panelWidth: max(0, sideScreen.width - sideWidth), contentHeight: sideScreen.height,
+                        stripWidth: sideWidth)
                 }
                 return IslandGeometry.frame(screen: screen.frame, visible: screen.visibleFrame, notchWidth: layout.notchWidth,
                     topHeight: self.model.topHeight, expanded: expanded, attached: layout.attached,
@@ -265,9 +279,10 @@ final class PanelController: NSObject {
         let bar = islandFrame(false), expandedFrame = islandFrame(true)
         let rest: IslandMotion.Rest = model.alert != nil ? .alert : model.showsHiddenIsland ? (model.hiddenHoverFeedback ? .hiddenHover : .hidden)
             : (model.expanded ? .panel : .bar)
-        let alertPlacement = IslandAlertPlacement.place(alertOrigin(bar),
+        var alertPlacement = IslandAlertPlacement.place(alertOrigin(bar),
             size: IslandAlertMotion.size(summary: model.alert?.summary.isEmpty == false),
-            screen: screen.frame, visible: screen.visibleFrame)
+            screen: screen.frame, visible: dock == nil ? visible : sideArea)
+        if dock != nil { alertPlacement.flat = [] }
         let frame: CGRect
         switch rest {
         case .hidden, .hiddenHover:
@@ -311,9 +326,11 @@ final class PanelController: NSObject {
         // on this display, just as the shell dimensions do.
         let followsHandle = displayKey == key && moving == self.anchor && (rest.isHidden || current.geometry.hidden > 0)
         let followsAlert = displayKey == key && (rest == .alert || current.alert != nil)
+        let followsSideResize = displayKey == key && dock != nil && rest == .bar
+            && moving == self.anchor && abs(from.x - to.x) < 1
         displayKey = key
         self.anchor = moving
-        if animated && (sameAnchor || followsHandle || followsAlert) && !model.islandMoving {
+        if animated && (sameAnchor || followsHandle || followsAlert || followsSideResize) && !model.islandMoving {
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             // Quota/settings updates must not restart an unchanged destination.
             if let motion, motion.target.frame == frame, motion.rest == rest, motion.reduceMotion == reduceMotion,
@@ -453,7 +470,8 @@ final class PanelController: NSObject {
         apply(.resting(at: IslandGeometry.windowFrame(IslandGeometry.clamp(raw, to: visible), anchor: anchor),
             expanded: false, hasBlackHeader: false))
         if move.edge == .free { snapPreview?.orderOut(nil); return }
-        let target = IslandGeometry.windowFrame(IslandGeometry.collapsedFrame(placement, visible: visible,
+        let dockArea = placement.vertical ? IslandGeometry.sideCapsuleArea(visible) : visible
+        let target = IslandGeometry.windowFrame(IslandGeometry.collapsedFrame(placement, visible: dockArea,
             size: placement.vertical ? stripSize : headerSize), anchor: anchor)
         let preview = snapPreview ?? SnapPreviewPanel()
         snapPreview = preview

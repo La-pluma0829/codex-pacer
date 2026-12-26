@@ -44,6 +44,7 @@ package struct HarnessActivityDelta: Sendable {
     package var status: HarnessSourceStatus?
     package var missedProgressConversation: MissedProgressConversation?
     package var conversationURLs: [String: URL]?
+    package var latestOperation: LocalOperation?
     package var usage: UsageChange = .unchanged
 }
 
@@ -118,6 +119,7 @@ package struct HarnessActivityStore: Sendable {
             if let status = delta.status { activity.status = status }
             activity.missedProgressConversation = delta.missedProgressConversation
             if let urls = delta.conversationURLs { activity.conversationURLs = urls }
+            activity.latestOperation = delta.latestOperation
             if case .replace(let usage) = delta.usage { activity.usage = usage }
         case .health(let status):
             guard let old, !unconfirmed.contains(key), batch.sequence - old.sequence == 1 else {
@@ -164,6 +166,7 @@ package struct HarnessActivityStore: Sendable {
         }
         value.scope = ordered.count == 1 ? ordered.first?.scope : nil
         value.missedProgressConversation = ordered.compactMap(\.missedProgressConversation).max { $0.firstInputAt < $1.firstInputAt }
+        value.latestOperation = ordered.compactMap(\.latestOperation).max { $0.ended < $1.ended }
         value.usage = ordered.compactMap(\.usage).max { $0.measuredAt < $1.measuredAt }
         return value
     }

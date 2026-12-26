@@ -25,6 +25,7 @@ public struct IslandAlertPresentation: Identifiable, Sendable {
         public let model: String
         public let detail: String
         public let columns: [Column]
+        package let isConnectionDiagnostic: Bool
 
         public var status: String {
             switch kind {
@@ -39,9 +40,10 @@ public struct IslandAlertPresentation: Identifiable, Sendable {
             guard let row = rows.first(where: { $0.activity.id == (request?.activity.id ?? notice.taskActivityID) }),
                   IslandAlertPresentation.isTopLevel(row.activity) else { return nil }
             activity = row.activity
-            date = request?.detectedAt ?? activity.phaseChangedAt ?? .distantPast
             name = row.title
             model = row.model
+            isConnectionDiagnostic = notice.kind == .connectionDiagnostic
+            date = isConnectionDiagnostic ? Date() : request?.detectedAt ?? activity.phaseChangedAt ?? .distantPast
             switch notice.kind {
             case .completed where !activity.turnFailed:
                 kind = .completed
@@ -53,6 +55,11 @@ public struct IslandAlertPresentation: Identifiable, Sendable {
             case .waitingForInput:
                 kind = .waiting
                 detail = (request?.kind ?? row.attention ?? (activity.waitingForApproval ? .approval : .input)).label
+            case .connectionDiagnostic:
+                kind = .waiting
+                detail = notice.detail
+                columns = [.status]
+                return
             case .lowQuota: return nil
             }
             var columns: [Column] = [.status]
@@ -72,6 +79,7 @@ public struct IslandAlertPresentation: Identifiable, Sendable {
             }
             self.columns = columns
         }
+
 
         private static func duration(_ seconds: TimeInterval) -> String? {
             guard seconds >= 0, seconds < Double(Int.max) else { return nil }

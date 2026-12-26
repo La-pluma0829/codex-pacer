@@ -109,6 +109,7 @@ struct IslandSurface: ViewModifier {
     var notchBlack: Double = 0
     var motion: IslandTransition.Sample?
     var camera = false
+    var screenFrameSide: IslandPosition.Side?
     /// An alert's sides against the screen edge keep square corners.
     var alertFlat: IslandAlertPlacement.Sides = .top
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -122,6 +123,21 @@ struct IslandSurface: ViewModifier {
     }
     private var radii: IslandCorners {
         var corners = Self.corners(collapsedRadius: collapsedRadius, fraction: progress ?? (expanded ? 1 : 0), attached: attached, flatEdge: flatEdge)
+        if let screenFrameSide {
+            let progress = screenFrameProgress
+            let outerRadius = 6 * progress
+            if screenFrameSide == .left {
+                corners.topLeft = corners.topLeft * (1 - progress) + outerRadius
+                corners.bottomLeft = corners.bottomLeft * (1 - progress) + outerRadius
+                corners.topRight += 8 * progress
+                corners.bottomRight += 8 * progress
+            } else {
+                corners.topRight = corners.topRight * (1 - progress) + outerRadius
+                corners.bottomRight = corners.bottomRight * (1 - progress) + outerRadius
+                corners.topLeft += 8 * progress
+                corners.bottomLeft += 8 * progress
+            }
+        }
         if let geometry = motion?.geometry, attached {
             let hidden = min(1, max(0, geometry.hidden)), feedback = min(1, max(0, geometry.feedback))
             let handle = camera ? 0 : 2.25
@@ -152,6 +168,9 @@ struct IslandSurface: ViewModifier {
             bottomTrailingRadius: corners.bottomRight, topTrailingRadius: corners.topRight)
     }
     private var glassVisible: Bool { appearance.isGlass && !reduceTransparency && IslandAppearance.supportsLiquidGlass }
+    private var screenFrameProgress: Double {
+        screenFrameSide != nil ? min(1, max(0, progress ?? (expanded ? 1 : 0))) : 0
+    }
 
     func body(content: Content) -> some View {
         let rim = appearance.rim(glassVisible: glassVisible)
@@ -183,6 +202,21 @@ struct IslandSurface: ViewModifier {
                 .opacity((1 - black) * (1 - handle) * (motion?.alert?.surfaceOpacity ?? 1))
                 .allowsHitTesting(false).accessibilityHidden(true)
             }
+            .overlay {
+                if screenFrameProgress > 0 {
+                    ZStack {
+                        shape.strokeBorder(LinearGradient(colors: [
+                            .white.opacity(appearance.isLight ? 0.78 : 0.68),
+                            Color(nsColor: .systemGray).opacity(0.70),
+                            .black.opacity(appearance.isLight ? 0.38 : 0.74)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2)
+                        shape.inset(by: 2).strokeBorder(.black.opacity(appearance.isLight ? 0.38 : 0.78), lineWidth: 4)
+                        shape.inset(by: 6).strokeBorder(.white.opacity(appearance.isLight ? 0.51 : 0.15), lineWidth: 1)
+                    }
+                    .opacity(screenFrameProgress)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .clipShape(shape)
     }
 
@@ -212,11 +246,13 @@ struct IslandSurface: ViewModifier {
 
 extension IslandSurface {
     @MainActor init(model: IslandModel, presentation: IslandPresentation) {
-        self.init(appearance: model.appearance, attached: model.isAttached, flatEdge: model.dockedEdge,
+        self.init(appearance: model.appearance, attached: model.isAttached,
+                  flatEdge: model.sideDock == nil ? model.dockedEdge : nil,
                   expanded: model.expanded, progress: presentation.expansion, collapsedRadius: model.collapsedCornerRadius,
                   notchBlack: presentation.blackOpacity, motion: presentation.sample,
                   camera: model.screenNotchSize.height > 0
                       && (presentation.sample.alert != nil ? presentation.alertPlacement?.atNotch == true : model.atHardwareNotch),
+                  screenFrameSide: model.sideDock?.side,
                   alertFlat: presentation.alertPlacement?.flat ?? .top)
     }
 }

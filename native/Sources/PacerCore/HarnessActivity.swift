@@ -19,6 +19,7 @@ public struct HarnessActivity: Equatable, Sendable {
     package var missedProgressConversation: MissedProgressConversation?
     package var scope: String?
     package var conversationURLs: [String: URL] = [:]
+    package var latestOperation: LocalOperation?
     package var usage: HarnessUsage?
 
     public init(activities: [SessionActivity] = [], requests: [PendingAttentionRequest] = [], status: HarnessSourceStatus? = nil) {
@@ -221,7 +222,7 @@ package struct HarnessActivityFeed: Sendable {
                     removedRequestIDs: Set(requests.keys).subtracting(value.requests.map(\.id)),
                     status: value.status, missedProgressConversation: value.missedProgressConversation,
                     conversationURLs: value.conversationURLs == previous.conversationURLs ? nil : value.conversationURLs,
-                    usage: value.usage == previous.usage ? .unchanged : .replace(value.usage)
+                    latestOperation: value.latestOperation, usage: value.usage == previous.usage ? .unchanged : .replace(value.usage)
                 ))
             }
         } else { change = .baseline(value) }

@@ -1,5 +1,6 @@
 import AppKit
 import PacerCore
+import PacerMacSupport
 import SwiftUI
 
 /// The hook update is offered only on the two Settings pages that describe Codex tracking.
@@ -132,6 +133,9 @@ struct OverviewPane: View {
                 deepseekContent
             } else if let descriptor = model.localHarnessDescriptors.first(where: { $0.id == provider }) {
                 // Like the other services: the dial, and a line only when local tasks need attention.
+                if provider == .grok, localTaskProblem(provider) == nil {
+                    Text(model.grokOperationText).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
                 if descriptor.reportsAccountCredits { QuotaDashboardView(model: model, providers: [provider]) }
                 if let problem = localTaskProblem(provider) {
                     Text(problem).font(.system(size: 12)).foregroundStyle(MainPalette.attention)
@@ -151,7 +155,7 @@ struct OverviewPane: View {
     private func localTaskProblem(_ provider: AgentProvider) -> String? {
         switch model.localHarnessStatus(provider) {
         case .incompatible: L10n.text("harness.incompatible")
-        case .unavailable: L10n.text("harness.unavailable")
+        case .unavailable: L10n.text(provider == .grok ? "grok.unavailable" : "harness.unavailable")
         case .missing where !model.providerDetected(provider): L10n.text("harness.missing")
         default: nil
         }
@@ -422,6 +426,7 @@ struct SettingsNotificationsPane: View {
     @Binding var layout: CompactIslandLayout
     @Binding var lowBalance: Double?
     @Binding var spikeLimit: Double?
+    @State private var draftDiagnosticsPort = ""
     let providers: [AgentProvider]
     let openDeepSeek: () -> Void
     /// Each credits module's reminder choices.
@@ -451,6 +456,25 @@ struct SettingsNotificationsPane: View {
         MainCard(title: L10n.text("main.notify.group.tasks"), titleTrailing: AnyView(columns)) {
             row(L10n.text("main.notify.reply"), bar: .always, system: .follows(system, L10n.text("main.notify.reply")))
             row(L10n.text("main.notify.end"), bar: .always, system: .follows(system, L10n.text("main.notify.end")))
+        }
+        if providers.contains(.codex) {
+            MainCard(title: L10n.text("codex.network.settings"), footer: L10n.text("codex.network.description")) {
+                CardToggle(title: L10n.text("codex.network.enable"), isOn: diagnosticsEnabled)
+                if diagnosticsEnabled.wrappedValue {
+                    CardRow(title: L10n.text("codex.network.port")) {
+                        HStack {
+                            TextField(L10n.text("codex.network.system_route"), text: $draftDiagnosticsPort)
+                                .frame(width: 150)
+                                .onSubmit(saveDiagnosticsPort)
+                            Button(L10n.text("codex.network.apply_port"), action: saveDiagnosticsPort)
+                                .buttonStyle(.main)
+                                .disabled(MacCodexConnectionProbe.Route(port: draftDiagnosticsPort) == nil ||
+                                    draftDiagnosticsPort == (model.defaults.string(forKey: IslandModel.codexConnectionPortKey) ?? ""))
+                        }
+                        .onAppear { draftDiagnosticsPort = model.defaults.string(forKey: IslandModel.codexConnectionPortKey) ?? "" }
+                    }
+                }
+            }
         }
         if quotaModules {
             MainCard(title: L10n.text("main.notify.group.quota")) {
@@ -505,6 +529,24 @@ struct SettingsNotificationsPane: View {
                 Button(SettingsPane.collapseExpand.title, action: openCollapseExpand).buttonStyle(.main)
             }
         }
+    }
+
+    private var diagnosticsEnabled: Binding<Bool> {
+        Binding(get: { model.defaults.bool(forKey: IslandModel.codexConnectionDiagnosticsKey) }, set: { enabled in
+            model.defaults.set(enabled, forKey: IslandModel.codexConnectionDiagnosticsKey)
+            model.objectWillChange.send()
+            model.syncCodexConnectionDiagnostics()
+        })
+    }
+
+    private func saveDiagnosticsPort() {
+        guard MacCodexConnectionProbe.Route(port: draftDiagnosticsPort) != nil else { return }
+        let port = draftDiagnosticsPort.trimmingCharacters(in: .whitespacesAndNewlines)
+        model.defaults.set(port, forKey: IslandModel.codexConnectionPortKey)
+        draftDiagnosticsPort = port
+        model.objectWillChange.send()
+        model.stopCodexConnectionDiagnostics()
+        model.syncCodexConnectionDiagnostics()
     }
 
     private var columns: some View {

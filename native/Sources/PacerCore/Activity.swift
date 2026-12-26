@@ -490,6 +490,7 @@ public struct SessionActivity: Equatable, Sendable, Identifiable {
     private var generationRate = GenerationRate()
     private var performanceMeter = ResponsePerformanceMeter()
     public var responsePerformance: ResponsePerformance? { performanceMeter.latest }
+    package var lastModelOutputAt: Date? { performanceMeter.lastModelOutputAt }
     package var settledResponses: [ResponsePerformance] { performanceMeter.settledResponses }
     /// A released turn can receive numeric accounting without new activity.
     mutating func enrichCompletedUsage(_ event: [String: Any]) {

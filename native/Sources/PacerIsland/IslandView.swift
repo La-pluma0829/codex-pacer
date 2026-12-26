@@ -12,7 +12,7 @@ struct IslandView: View {
             .overlay {
                 if model.showsHiddenIsland && sample.alert == nil {
                     Color.clear.contentShape(Rectangle())
-                        .onTapGesture { if model.expandMode == .click { model.barClicked() } }
+                        .onTapGesture { if model.sideDock != nil || model.expandMode == .click { model.barClicked() } }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(L10n.text("layout.collapsed"))
                         .accessibilityAddTraits(.isButton)
@@ -83,7 +83,7 @@ struct IslandView: View {
         }
     }
 
-    /// The strip keeps its screen-side corner under the pointer; the panel
+    /// The capsule keeps its screen-side corner under the pointer; the panel
     /// opens beside it, toward the center of the screen, at its full size so
     /// the growing window reveals it rather than reflowing it.
     private func docked(_ dock: IslandPosition, side: IslandPosition.Side) -> some View {
@@ -94,10 +94,14 @@ struct IslandView: View {
         case (true, .right): .bottomTrailing
         }
         let strip = model.stripWidth, inward: CGFloat = side == .left ? 1 : -1
+        let collapsedHeight = model.stripHeight
+        // Follow the live window height so the shortcuts reverse with the shell.
+        let shortcutTravel = presentation.expansion > 0 ? max(0, presentation.sample.frame.height - collapsedHeight) : 0
         return ZStack(alignment: corner) {
             // As at the top: hidden as a line, the strip leaves, so its quotas stop taking turns.
             if !model.showsHiddenIsland || presentation.sample.header > 0 {
-                CompactIslandStrip(model: model)
+                CompactIslandStrip(model: model, shortcutTravel: shortcutTravel)
+                    .frame(height: collapsedHeight + shortcutTravel)
                     .blur(radius: presentation.sample.alert?.headerBlur ?? 0)
                     .opacity(presentation.sample.header)
                     .accessibilityHidden(model.showsHiddenIsland)
@@ -109,7 +113,7 @@ struct IslandView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: corner)
         .overlay(alignment: corner) {
             if model.expanded || presentation.contentVisibility > 0 {
-                revealed(IslandExpandedContent(model: model, topInset: 10)
+                revealed(IslandExpandedContent(model: model, topInset: 15, sidebar: true, viewportHeight: presentation.canvas.height)
                     .frame(width: max(0, presentation.canvas.width - strip - 2 * IslandMetrics.edgeInset),
                            height: max(0, presentation.canvas.height), alignment: dock.isBottom ? .bottom : .top)
                     .padding(.horizontal, IslandMetrics.edgeInset)
@@ -131,6 +135,8 @@ private struct IslandExpandedContent: View {
     /// Below the header there is little room to leave; beside a strip the
     /// panel's own top edge needs some.
     var topInset: CGFloat = 4
+    var sidebar = false
+    var viewportHeight: CGFloat = 0
 
     /// Room below the last section now that panel actions sit in the task header.
     private static let bottomInset: CGFloat = 14
@@ -162,7 +168,14 @@ private struct IslandExpandedContent: View {
         let sections = drawnSections
         let errorHolder = sections.first?.id
         return VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+            if sidebar {
+                IslandPanelSection(model: model, section: .init(kind: .tasks), showsNavigationError: true,
+                                   maximumTaskRows: model.sidePlatformCount == 4 ? 2 : nil, activeOnly: true)
+                Spacer(minLength: 16)
+                Hairline().padding(.horizontal, IslandMetrics.rowInset).padding(.bottom, 10)
+                IslandSideUsage(model: model)
+            }
+            ForEach(Array((sidebar ? [] : sections).enumerated()), id: \.element.id) { index, section in
                 if index > 0 {
                     if Self.joins(section, after: sections[index - 1]) {
                         Color.clear.frame(height: 14)
@@ -172,7 +185,7 @@ private struct IslandExpandedContent: View {
                 }
                 IslandPanelSection(model: model, section: section, showsNavigationError: section.id == errorHolder)
             }
-            if model.enabledProviders.isEmpty {
+            if !sidebar, model.enabledProviders.isEmpty {
                 Hairline().padding(.horizontal, IslandMetrics.rowInset).padding(.vertical, 10)
                 HStack(spacing: 12) {
                     Text(L10n.text("provider.none_enabled")).font(.system(size: 12)).foregroundStyle(PacerPalette.secondary)
@@ -184,6 +197,8 @@ private struct IslandExpandedContent: View {
             }
         }
         .padding(.top, topInset)
+        .padding(.bottom, sidebar ? 14 : 0)
+        .frame(minHeight: sidebar ? max(0, viewportHeight - 1) : nil)
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .background(GeometryReader { geometry in
@@ -225,6 +240,8 @@ private struct IslandPanelSection: View {
     let section: ExpandedPanelPresentation.Section
     /// A failed open explains itself under the first block, beside the panel's buttons.
     let showsNavigationError: Bool
+    var maximumTaskRows: Int?
+    var activeOnly = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -244,9 +261,9 @@ private struct IslandPanelSection: View {
     }
 
     @ViewBuilder private var tasks: some View {
-        if model.visibleActivities.isEmpty {
+        if activeOnly ? model.activeSideTaskRows.isEmpty : model.visibleActivities.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                IslandSectionHeader(title: L10n.text("layout.group.tasks"), detail: "0") {
+                IslandSectionHeader(title: L10n.text(activeOnly ? "side.active_tasks" : "layout.group.tasks"), detail: "0") {
                     if section.actions { IslandPanelControls(model: model) }
                 }
                 HStack(spacing: 10) {
@@ -256,7 +273,7 @@ private struct IslandPanelSection: View {
                 .padding(.horizontal, IslandMetrics.rowInset).padding(.vertical, 8)
             }
         } else {
-            TaskPagerView(model: model, actions: section.actions)
+            TaskPagerView(model: model, actions: section.actions, maximumRows: maximumTaskRows, activeOnly: activeOnly)
         }
     }
 
@@ -344,7 +361,9 @@ struct IslandPanelControls: View {
             let apps = model.appButtonProviders
             if !apps.isEmpty {
                 ForEach(apps, id: \.self) { provider in
-                    IslandIconButton(symbol: provider.glyph, title: L10n.text("activity.open_app", provider.displayName, language: language),
+                    let title = L10n.text("activity.open_app", provider.displayName, language: language)
+                    IslandIconButton(symbol: provider.glyph, title: title,
+                        help: provider == .grok ? title + "\n" + model.grokOperationText : nil,
                         provider: provider) { model.openDesktopApplication(provider) }
                 }
                 Rectangle().fill(PacerPalette.hairline).frame(width: 1, height: 14).padding(.horizontal, 4).accessibilityHidden(true)
@@ -384,6 +403,10 @@ struct IslandPanelControls: View {
 
     /// The buttons left out of the header, then Refresh, then Quit.
     @ViewBuilder private func menu(_ actions: Set<ExpandedPanelOptions.HeaderAction>) -> some View {
+        if model.enabledProviders.contains(.grok) {
+            Text("Grok Bot · " + model.grokOperationText)
+            Divider()
+        }
         let apps = model.showsAppButtons ? [] : model.desktopAppProviders
         ForEach(apps, id: \.self) { provider in
             Button { model.openDesktopApplication(provider) } label: {

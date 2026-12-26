@@ -36,6 +36,19 @@ public enum IslandGeometry {
     /// through `CompactBarMetrics.stripWidth`.
     public static let stripWidth: CGFloat = 32
 
+    /// The Mac side capsule leaves room for its screen-facing curve, while
+    /// its dock and expanded panel share the same inset anchor.
+    package static func sideCapsuleArea(_ visible: CGRect) -> CGRect {
+        visible.insetBy(dx: min(6, max(0, visible.width / 4)), dy: 0)
+    }
+
+    /// A portrait viewport sized to fit the current display's work area.
+    package static func portraitSideSize(in area: CGRect) -> CGSize {
+        let aspect: CGFloat = 0.69
+        let height = max(1, min(504, area.height - 20, (area.width - 16) / aspect))
+        return CGSize(width: max(1, height * aspect), height: height)
+    }
+
     /// AppKit can round a fractional panel frame outward. An asymptotic spring
     /// then stays one point too large until its exact final sample. Quantize
     /// before setFrame, keeping the anchored edges fixed: a centered frame keeps

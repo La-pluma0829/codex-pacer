@@ -19,9 +19,11 @@ final class NotificationDelivery {
 
     func deliver(_ notice: IslandNotice) {
         guard defaults.bool(forKey: "systemNotifications") else { return }
-        let hidden = defaults.bool(forKey: "hideProjects") && notice.kind != .lowQuota
+        let hidden = defaults.bool(forKey: "hideProjects") && ![.lowQuota, .connectionDiagnostic].contains(notice.kind)
         Task {
             guard [.authorized, .provisional].contains(await authorizationStatus()) else { return }
+            if notice.kind == .connectionDiagnostic,
+               !defaults.bool(forKey: IslandModel.codexConnectionDiagnosticsKey) { return }
             let content = UNMutableNotificationContent()
             content.title = "Codex Pacer"
             let detail = hidden ? L10n.text("activity.hidden_local_name") : notice.detail
@@ -34,6 +36,7 @@ final class NotificationDelivery {
             try? await addRequest(UNNotificationRequest(identifier: Self.identifier(notice.id), content: content, trigger: nil))
         }
     }
+
     /// The system notification's identifier for one of Pacer's notices.
     static func identifier(_ noticeID: String) -> String { "pacer-" + noticeID }
     static let openHarnessAction = "deepseek.open-harness"

@@ -11,6 +11,7 @@ extension IslandModel {
         let tasks = taskPresentation
         let items = notices.compactMap { IslandAlert.Item(notice: $0, rows: tasks.rows, requests: tasks.requests) }
         guard var next = IslandAlert(arrivals: items) else { return }
+        if next.latest.isConnectionDiagnostic, alert?.latest.isConnectionDiagnostic == false { return }
         next.summary = IslandAlert.summary(rows: tasks.rows, requests: tasks.requests, excluding: next.latest.activity.id)
         let replacing = alert != nil
         alert = next
@@ -80,13 +81,15 @@ extension IslandModel {
 
     /// Page and scroll position are scoped to this opening of the panel.
     var alertTaskPage: Int? {
-        guard let alertTaskID, let index = visibleActivities.firstIndex(where: { $0.id == alertTaskID }) else { return nil }
-        return index / taskPresentation.pagination.pageSize
+        let tasks = sideDock == nil ? visibleActivities : activeSideTaskRows.map(\.activity)
+        guard let alertTaskID, let index = tasks.firstIndex(where: { $0.id == alertTaskID }) else { return nil }
+        let pageSize = taskPresentation.pagination.pageSize
+        return index / (sideDock != nil && sidePlatformCount == 4 ? min(pageSize, 2) : pageSize)
     }
 }
 
 enum DemoAlert: String {
-    case completed, interrupted, approval, many
+    case completed, interrupted, approval, many, connection
     init?(arguments: [String]?) {
         guard let arguments, let flag = arguments.firstIndex(of: "--demo-alert"),
               arguments.indices.contains(flag + 1) else { return nil }

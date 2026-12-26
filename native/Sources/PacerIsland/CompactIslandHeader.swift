@@ -96,22 +96,23 @@ struct CompactIslandHeader: View {
     }
 }
 
-/// The collapsed bar on its side for a docked corner: the left lane stacks
-/// above the right lane, one component per row, in a column whose height
-/// follows them. Both sides keep this order, so a layout reads the same. The
-/// lanes hold the column's top and bottom edges, so opening the panel draws
-/// them apart with the window and closing brings them back together.
+/// The side capsule keeps its status and shortcuts in a single surface.
 struct CompactIslandStrip: View {
+    static let previousWidth: CGFloat = 48
+    static let enlargement: CGFloat = 1.25
+    static let width = previousWidth * enlargement
+    static let initialHeight: CGFloat = 138 * enlargement
+
     @ObservedObject var model: IslandModel
+    let shortcutTravel: CGFloat
 
     var body: some View {
         let snapshot = model.compactBarSnapshot(showsStatus: false)
-        let column = column(snapshot)
-        column
+        column(snapshot, shortcutTravel: shortcutTravel)
             .frame(width: snapshot.stripWidth)
             .frame(maxHeight: .infinity)
             .background {
-                column.fixedSize().background(GeometryReader { geometry in
+                column(snapshot).fixedSize().background(GeometryReader { geometry in
                     Color.clear.preference(key: CompactStripIdealHeight.self, value: geometry.size.height)
                 }).environment(\.islandLayoutProbe, true).hidden().allowsHitTesting(false).accessibilityHidden(true)
             }
@@ -128,28 +129,94 @@ struct CompactIslandStrip: View {
             .accessibilityLabel(L10n.text("layout.collapsed"))
     }
 
-    private func column(_ snapshot: CompactBarSnapshot) -> some View {
+    private func column(_ snapshot: CompactBarSnapshot, shortcutTravel: CGFloat = 0) -> some View {
         let metrics = snapshot.metrics
-        let leading = snapshot.output.leading.compactMap(CompactIslandLayout.Component.init(rawValue:))
-        let trailing = snapshot.output.trailing.compactMap(CompactIslandLayout.Component.init(rawValue:))
-        let divided = !leading.isEmpty && !trailing.isEmpty
-        return VStack(spacing: 0) {
-            lane(leading, snapshot: snapshot)
-            Spacer(minLength: divided ? metrics.laneGap / 2 : 0)
-            if divided {
-                Rectangle().fill(PacerPalette.overlay(41 / 255)).frame(width: metrics.divider, height: 1)
-                    .padding(.bottom, metrics.laneGap / 2).accessibilityHidden(true)
+        let scale = snapshot.stripWidth / Self.previousWidth
+        return VStack(spacing: 5 * scale) {
+            CompactIslandComponent(model: model, component: .activity, snapshot: snapshot, vertical: true, magnification: scale)
+            if let diagnosis = model.codexConnectionBanner {
+                shortcut(diagnosis.checkingSince == nil ? "wifi" : "network", label: diagnosis.detail, scale: scale,
+                         tint: PacerPalette.attention, action: model.openCodexConnectionBanner)
             }
-            lane(trailing, snapshot: snapshot)
+            VStack(spacing: 0) {
+                Capsule().fill(PacerPalette.hairline).frame(width: 15 * scale, height: scale)
+                    .accessibilityHidden(true)
+                if shortcutTravel > 0 {
+                    SideCodexTasks(model: model)
+                        .frame(width: snapshot.stripWidth - 12, height: shortcutTravel)
+                        .clipped()
+                }
+            }
+            shortcut("chart.pie", label: L10n.text("layout.group.quota_balance"), scale: scale, action: { model.barClicked() })
+            shortcut("gearshape", label: L10n.text("common.settings"), scale: scale, action: { model.onSettings?(nil) })
         }
-        .padding(.vertical, metrics.stripInset)
+        .padding(.vertical, metrics.stripInset * scale)
     }
 
-    private func lane(_ components: [CompactIslandLayout.Component], snapshot: CompactBarSnapshot) -> some View {
-        VStack(spacing: snapshot.metrics.stripGap) {
-            ForEach(components) { component in
-                CompactIslandComponent(model: model, component: component, snapshot: snapshot, vertical: true)
+    private func shortcut(_ symbol: String, label: String, scale: CGFloat, tint: Color = PacerPalette.primary,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 13 * scale, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 30 * scale, height: 29 * scale)
+                .background(PacerPalette.overlay(0.12), in: Circle())
+                .contentShape(Circle())
+                .modifier(StripFocusRing())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+private struct SideCodexTasks: View {
+    @ObservedObject var model: IslandModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let rows = model.activeSideTaskRows.filter { $0.activity.provider == .codex }
+        ScrollView(.vertical) {
+            VStack(spacing: 8) {
+                ForEach(rows, id: \.activity.id) { row in
+                    let activity = row.activity
+                    let detail = row.title + " · " + row.status
+                    Button { model.open(activity) } label: {
+                        VStack(spacing: 3) {
+                            TaskStatusIconView(id: activity.id, ring: row.progressRing, face: TaskRowView.face(row),
+                                contextFraction: row.contextLevel?.fraction, compactingSince: row.compactingSince,
+                                color: TaskRowView.color(row), animates: !reduceMotion, completionPulseOnly: true)
+                                .frame(width: TaskStatusIconNSView.diameter, height: TaskStatusIconNSView.diameter)
+                                .modifier(StripFocusRing())
+                            Text(row.title).font(.system(size: 10, weight: .medium)).lineLimit(1)
+                                .foregroundStyle(PacerPalette.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 2)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .focusEffectDisabled()
+                    .disabled(!model.canOpen(activity))
+                    .help(detail)
+                    .accessibilityLabel(detail)
+                }
             }
+            .padding(.vertical, 8)
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+private struct StripFocusRing: ViewModifier {
+    @Environment(\.isFocused) private var focused
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            Circle().strokeBorder(PacerPalette.primary.opacity(focused ? 0.72 : 0), lineWidth: 1.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 }
@@ -161,6 +228,7 @@ struct CompactIslandComponent: View {
     /// Stacked for the docked strip: values sit above their units, multiple
     /// providers one above another.
     let vertical: Bool
+    private let magnification: CGFloat
     @Environment(\.islandLayoutProbe) private var layoutProbe
     private let item: CompactBarPresentation.Component
     /// Read when the bar draws, so a change of expand mode redraws the hint.
@@ -169,13 +237,15 @@ struct CompactIslandComponent: View {
     private var metrics: CompactBarMetrics { snapshot.metrics }
     private var choices: CompactComponentOptions { snapshot.choices }
 
-    init(model: IslandModel, component: CompactIslandLayout.Component, snapshot: CompactBarSnapshot, vertical: Bool = false) {
+    init(model: IslandModel, component: CompactIslandLayout.Component, snapshot: CompactBarSnapshot,
+         vertical: Bool = false, magnification: CGFloat = 1) {
         self.model = model
         self.component = component
         self.snapshot = snapshot
         self.vertical = vertical
+        self.magnification = magnification
         item = snapshot.output.component(component)
-        clickToExpand = model.expandMode == .click
+        clickToExpand = model.sideDock != nil || model.expandMode == .click
     }
 
     private var scale: CGFloat { CGFloat(metrics.scale) }
@@ -220,10 +290,18 @@ struct CompactIslandComponent: View {
     }
     var body: some View {
         Button { model.barClicked(component) } label: {
-            Group { if vertical { stripContent } else { content } }
-                .padding(.vertical, vertical ? 2 : 4).frame(maxWidth: vertical ? .infinity : nil).contentShape(Rectangle())
+            Group {
+                if vertical {
+                    stripContent.modifier(StripFocusRing())
+                } else {
+                    content
+                }
+            }
+                .padding(.vertical, (vertical ? 2 : 4) * magnification)
+                .frame(maxWidth: vertical ? .infinity : nil).contentShape(Rectangle())
         }
             .buttonStyle(.plain)
+            .focusEffectDisabled(vertical)
             .lineLimit(1)
             .accessibilityHint(help)
     }
@@ -234,7 +312,7 @@ struct CompactIslandComponent: View {
     @ViewBuilder private var content: some View {
         switch component {
         case .activity:
-            ActivityBadge(activity: snapshot.activity, options: badgeOptions, size: metrics.badge)
+            ActivityBadge(activity: snapshot.activity, options: badgeOptions, size: metrics.badge * magnification)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(snapshot.activity.delegatedRunning > 0
                     ? item.accessibility + " · " + L10n.text("delegation.badge", snapshot.activity.delegatedRunning) : item.accessibility)

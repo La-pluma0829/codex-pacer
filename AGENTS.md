@@ -7,7 +7,7 @@ Codex Pacer is a native macOS app built with SwiftUI/AppKit, plus a Windows port
 - For runtime, data, UI or lifecycle changes, read [development and data semantics](docs/development.md).
 - For any version bump, packaging, update verification, tag or GitHub Release, follow [the release workflow](docs/releasing.md) in order. It is the canonical operational procedure.
 - For Sparkle, signing keys, feed changes or updater UI, also read [automatic updates](docs/automatic-updates.md).
-- For Windows work, read [Windows shell development](docs/windows-shell.md) for building and testing, [Windows engine development](docs/windows-engine.md) for the shared engine, and [Windows installation](docs/windows-installation.md) for the installer and lifecycle checks.
+- For Windows changes, consult the relevant guides for [shell and tests](docs/windows-shell.md), [shared engine](docs/windows-engine.md), or [installer and lifecycle](docs/windows-installation.md). Cover every affected area.
 - Use [CONTRIBUTING.md](CONTRIBUTING.md) for branch and PR conventions.
 
 ## Working rules

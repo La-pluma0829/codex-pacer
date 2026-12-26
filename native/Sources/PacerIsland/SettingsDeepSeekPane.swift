@@ -83,6 +83,7 @@ struct SettingsDeepSeekSections: View {
                 }
             }
         }
+        LocalHistoryCard(model: model, provider: .deepseek)
         MainCard(title: L10n.text("main.section.display"), footer: L10n.text("main.deepseek.estimate_note")) {
             // A failed removal stays visible after the switch is off, with Retry.
             let setup = model.deepseekProgressSetup.flatMap { showsProgressRing || $0 == .failed || $0 == .conflict ? $0 : nil }

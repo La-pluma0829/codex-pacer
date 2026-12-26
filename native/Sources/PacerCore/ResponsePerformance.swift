@@ -52,6 +52,7 @@ struct ResponsePerformanceMeter: Equatable, Sendable {
     private(set) var latest: ResponsePerformance?
     private(set) var settledResponses: [ResponsePerformance] = []
     private(set) var firstTokenLatency: TimeInterval?
+    private(set) var lastModelOutputAt: Date?
     private var turnID: String?
     private var turnStart: Date?
     private var responseStart: Date?
@@ -74,6 +75,7 @@ struct ResponsePerformanceMeter: Equatable, Sendable {
     mutating func finish() { finished = true }
     mutating func modelOutput(at date: Date, textDelta: Bool) {
         guard !finished else { return }
+        lastModelOutputAt = max(lastModelOutputAt ?? date, date)
         if textDelta, firstTokenLatency == nil, observedStart, let start = turnStart, date >= start {
             firstTokenLatency = date.timeIntervalSince(start)
         }
@@ -169,6 +171,7 @@ struct ResponsePerformanceMeter: Equatable, Sendable {
     }
     mutating func merge(from other: Self) {
         guard turnID == other.turnID else { return }
+        if let output = other.lastModelOutputAt { lastModelOutputAt = max(lastModelOutputAt ?? output, output) }
         apply(sample: other.latest, latency: other.firstTokenLatency, responses: other.settledResponses)
     }
     mutating func apply(sample: ResponsePerformance?, latency: TimeInterval?, responses: [ResponsePerformance] = []) {
