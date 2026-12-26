@@ -15,23 +15,19 @@
 Pacer 替你盯着每个任务的进度，你不再分心，效率自然更高。
 
 <p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-agents-dark.zh-CN.png">
-  <img src="docs/assets/readme-agents-light.zh-CN.png" width="963" alt="支持 Codex、Claude Code、DeepSeek Harness、WorkBuddy 和 Antigravity，更多工具即将支持">
-</picture>
+<img src="native/Sources/PacerCore/Resources/provider-codex.png" width="20" align="absmiddle" alt=""> <b>Codex</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-claude.png" width="20" align="absmiddle" alt=""> <b>Claude Code</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-deepseek.png" width="20" align="absmiddle" alt=""> <b>DeepSeek Harness</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-workbuddy.png" width="20" align="absmiddle" alt=""> <b>WorkBuddy</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-antigravity.png" width="20" align="absmiddle" alt=""> <b>Antigravity</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-grok.png" width="20" align="absmiddle" alt=""> <b>Grok Bot</b>
 </p>
 
-<a href="https://github.com/RyanZhangNTU/codex-pacer/releases/latest"><img src="docs/assets/download-mac.zh-CN.png" height="56" alt="免费下载 macOS 版"></a>
-&nbsp;
-<a href="https://github.com/RyanZhangNTU/codex-pacer/releases/latest"><img src="docs/assets/download-windows.zh-CN.png" height="56" alt="免费下载 Windows 版"></a>
-
-[![最新版本](https://raw.githubusercontent.com/RyanZhangNTU/codex-pacer/badges/release.svg)](https://github.com/RyanZhangNTU/codex-pacer/releases/latest)
-[![下载量](https://raw.githubusercontent.com/RyanZhangNTU/codex-pacer/badges/downloads.svg)](https://github.com/RyanZhangNTU/codex-pacer/releases)
 ![macOS 14 及以上](docs/assets/badge-macos.svg)
 ![Windows 10 及以上](docs/assets/badge-windows.svg)
 [![MIT 许可证](docs/assets/badge-license.svg)](LICENSE)
 
-[功能](#features) · [支持的工具](#supported-agents) · [安装](#install) · [使用指南](docs/guide.zh-CN.md) · [交流群](#community) · [English](README.md)
+[功能](#features) · [支持的工具](#supported-agents) · [安装](#install) · [使用指南](docs/guide.zh-CN.md) · [反馈](#community) · [English](README.md)
 
 <p><img src="docs/assets/readme-hero.zh-CN.png" width="100%" alt="Codex Pacer（演示数据）：Antigravity、Codex 和 Claude Code 的任务，图标外各有一圈进度圆环，旁边是速度和模型；Claude 任务下方列出它的两个子代理"></p>
 
@@ -52,7 +48,7 @@ Pacer 替你盯着每个任务的进度，你不再分心，效率自然更高�
 - **设置页 Grok Bot 活跃置顶面板**：按状态自动排序（`active` → `scheduled` → `idle`），将正在使用的 Bot 置顶并用绿色状态徽章和顶部汇总条高亮展示。
 - **本地用量历史与 Codex 连接诊断**：补齐本地用量记录及连接探测诊断能力。
 
-> **上游说明：** 原项目及上方下载按钮均来自原作者 [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer)；如需体验本分支新增功能，请从 `main` 或 `codex/connection-diagnostics` 分支本地源码编译。
+> **上游致谢：** 本项目基于 [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer) 修改，如需体验本分支新增功能，请从本仓库源码编译。
 
 ## 为什么用 Pacer
 
@@ -66,7 +62,7 @@ Pacer 替你盯着每个任务的进度，你不再分心，效率自然更高�
 
 ## 不用再守着终端
 
-Codex、Claude Code、DeepSeek Harness、WorkBuddy 和 Antigravity 会报告你的请求完成了多少，显示为任务图标外的一圈圆环；折叠栏还能显示平均进度。图标里的圆会随着对话用掉的上下文越填越满。
+Codex、Claude Code、DeepSeek Harness、WorkBuddy 和 Antigravity 会报告你的请求完成了多少，本分支还新增了 Grok Bot 活跃状态在灵动岛的实时露出，显示为任务图标外的一圈圆环；折叠栏还能显示平均进度。图标里的圆会随着对话用掉的上下文越填越满。
 
 在展开面板的双行任务列表里，Codex、Claude Code 和 Antigravity 子代理各自显示进度环和上下文水位。
 
@@ -112,7 +108,7 @@ Codex、Claude Code、DeepSeek Harness、WorkBuddy 和 Antigravity 会报告你�
 
 <sub>¹ Windows 上。</sub>
 
-**更多工具正在适配中。** 想先用上哪一个？[告诉我们](https://github.com/RyanZhangNTU/codex-pacer/issues/new?template=feature_request.yml)。
+**更多工具正在适配中。** 想先用上哪一个？[告诉我们](https://github.com/La-pluma0829/codex-pacer/issues/new)。
 
 <details>
 <summary><b>各家第一次怎么设置</b></summary>
@@ -186,41 +182,16 @@ Codex 和 Claude 一个圆环同时看 5 小时和每周额度，刻度告诉你
 
 <a id="community"></a>
 
-## 交流群
+## 反馈
 
-<table>
-<tr>
-<td width="200" align="center">
-<img src="native/Sources/PacerCore/Resources/support-qq-group.png" width="180" alt="QQ 群二维码">
-</td>
-<td valign="middle">
-
-**QQ 群：[1131553244](https://qm.qq.com/q/5AieQJsCWY)**
-
-用 QQ 扫码，或搜索群号加入。使用问题、新功能想法都可以在群里聊。
-
-问题和建议也欢迎在 [Issues](https://github.com/RyanZhangNTU/codex-pacer/issues/new/choose) 中反馈。
-
-</td>
-</tr>
-</table>
+- **问题与建议：** 欢迎在本仓库提交 [Issues](https://github.com/La-pluma0829/codex-pacer/issues/new)。
+- **上游原项目：** [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer)
 
 ## 隐私
 
 - **没有账号，不做统计上报。** Pacer 读取代理本来就会写下的日志，只保留灵动岛要显示的内容：任务标题、阶段、时间和 token 数，从不保存你的提示词或回复。
 - **登录只在 Pacer 里。** Claude、DeepSeek 和 WorkBuddy 在 Pacer 自己的窗口里登录。Pacer 不读取其他应用的密码或浏览器 Cookie。
 - **不留痕迹。** Pacer 添加到代理设置里的内容，关闭对应功能时会一并移除。共享屏幕时，“隐藏项目名称”会把任务标题从屏幕上隐去。
-
-## Star 趋势
-
-<div align="center">
-<a href="https://star-history.com/#RyanZhangNTU/codex-pacer&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=RyanZhangNTU/codex-pacer&type=Date&theme=dark">
-    <img alt="Codex Pacer 的 Star 趋势" src="https://api.star-history.com/svg?repos=RyanZhangNTU/codex-pacer&type=Date" width="720">
-  </picture>
-</a>
-</div>
 
 ## 参与贡献
 

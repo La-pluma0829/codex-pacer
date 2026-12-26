@@ -15,18 +15,14 @@ No more staring at “Thinking…” or switching windows to see how far it's go
 Pacer keeps an eye on every task for you, so you stay focused and get more done.
 
 <p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-agents-dark.png">
-  <img src="docs/assets/readme-agents-light.png" width="958" alt="Works with Codex, Claude Code, DeepSeek Harness, WorkBuddy and Antigravity, with more agents coming">
-</picture>
+<img src="native/Sources/PacerCore/Resources/provider-codex.png" width="20" align="absmiddle" alt=""> <b>Codex</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-claude.png" width="20" align="absmiddle" alt=""> <b>Claude Code</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-deepseek.png" width="20" align="absmiddle" alt=""> <b>DeepSeek Harness</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-workbuddy.png" width="20" align="absmiddle" alt=""> <b>WorkBuddy</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-antigravity.png" width="20" align="absmiddle" alt=""> <b>Antigravity</b> &nbsp;·&nbsp;
+<img src="native/Sources/PacerCore/Resources/provider-grok.png" width="20" align="absmiddle" alt=""> <b>Grok Bot</b>
 </p>
 
-<a href="https://github.com/RyanZhangNTU/codex-pacer/releases/latest"><img src="docs/assets/download-mac.png" height="56" alt="Download for macOS"></a>
-&nbsp;
-<a href="https://github.com/RyanZhangNTU/codex-pacer/releases/latest"><img src="docs/assets/download-windows.png" height="56" alt="Download for Windows"></a>
-
-[![Latest release](https://raw.githubusercontent.com/RyanZhangNTU/codex-pacer/badges/release.svg)](https://github.com/RyanZhangNTU/codex-pacer/releases/latest)
-[![Downloads](https://raw.githubusercontent.com/RyanZhangNTU/codex-pacer/badges/downloads.svg)](https://github.com/RyanZhangNTU/codex-pacer/releases)
 ![macOS 14 or later](docs/assets/badge-macos.svg)
 ![Windows 10 or later](docs/assets/badge-windows.svg)
 [![MIT License](docs/assets/badge-license.svg)](LICENSE)
@@ -52,7 +48,7 @@ Pacer keeps an eye on every task for you, so you stay focused and get more done.
 - **Grok Bot Activity Board (Settings):** Pins and highlights currently active bots at the top (`active` → `scheduled` → `idle`) with a green active badge and summary banner.
 - **Local Usage History & Connection Diagnostics:** Adds local usage history tracking and Codex connection diagnostics.
 
-> **Upstream credits:** Original project, design, and release binaries belong to [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer). The download buttons above point to upstream releases; to use the fork features, build from source on `main` / `codex/connection-diagnostics`.
+> **Upstream credits:** Built on [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer). To use the fork additions, build from source in this repository.
 
 ## Why Pacer
 
@@ -66,7 +62,7 @@ Pacer keeps an eye on every task for you, so you stay focused and get more done.
 
 ## Stop watching the terminal
 
-Codex, Claude Code, DeepSeek Harness, WorkBuddy and Antigravity report how much of your request is done. Each task shows it as a ring around its icon, and the collapsed bar can show the average. The circle inside fills as the conversation uses up its context.
+Codex, Claude Code, DeepSeek Harness, WorkBuddy and Antigravity report how much of your request is done, and this fork adds live Grok Bot active-status tracking directly on the Dynamic Island. Each task shows it as a ring around its icon, and the collapsed bar can show the average. The circle inside fills as the conversation uses up its context.
 
 Codex, Claude Code and Antigravity subagents show their own progress ring and context level in the expanded two-line task list.
 
@@ -112,7 +108,7 @@ Tasks on this computer, on your SSH hosts, in WSL and in Claude's cloud Projects
 
 <sub>¹ On Windows.</sub>
 
-**More agents are on the way.** Want one sooner? [Tell us](https://github.com/RyanZhangNTU/codex-pacer/issues/new?template=feature_request.yml).
+**More agents are on the way.** Want one sooner? [Tell us](https://github.com/La-pluma0829/codex-pacer/issues/new).
 
 <details>
 <summary><b>First-time setup for each agent</b></summary>
@@ -186,27 +182,16 @@ On first launch, a short guide helps you pick a layout and the agents to follow.
 
 <a id="community"></a>
 
-## Community
+## Feedback
 
-- **Bugs and ideas:** [open an issue](https://github.com/RyanZhangNTU/codex-pacer/issues/new/choose).
-- **QQ group (Chinese):** [1131553244](https://qm.qq.com/q/5AieQJsCWY)
+- **Bugs and ideas:** [open an issue](https://github.com/La-pluma0829/codex-pacer/issues/new).
+- **Upstream project:** [RyanZhangNTU/codex-pacer](https://github.com/RyanZhangNTU/codex-pacer)
 
 ## Privacy
 
 - **No account, no analytics.** Pacer reads the logs your agents already write and keeps only what the island shows: task titles, stages, timing and token counts. It never keeps your prompts or replies.
 - **Your sign-ins stay in Pacer.** Claude, DeepSeek and WorkBuddy sign in inside Pacer's own window. Pacer never reads other apps' passwords or browser cookies.
 - **Nothing left behind.** Anything Pacer adds to your agents' settings is removed when you turn that feature off. **Hide Project Names** keeps task titles off screen when you share it.
-
-## Star history
-
-<div align="center">
-<a href="https://star-history.com/#RyanZhangNTU/codex-pacer&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=RyanZhangNTU/codex-pacer&type=Date&theme=dark">
-    <img alt="Star history of Codex Pacer" src="https://api.star-history.com/svg?repos=RyanZhangNTU/codex-pacer&type=Date" width="720">
-  </picture>
-</a>
-</div>
 
 ## Contributing
 
