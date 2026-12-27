@@ -5,7 +5,7 @@ info:
   description: |
     Passive read-only HTTP/1.1 API for Codex Pacer. The daemon never starts or
     answers tasks and never returns prompts, replies, credentials, or secret paths.
-    Unsupported capabilities return HTTP 501 or `supported: false`.
+    Unsupported capabilities return HTTP 501 or supported false.
 servers:
   - url: http://127.0.0.1:18420
 paths:
@@ -36,7 +36,8 @@ paths:
           name: status
           schema: { type: string, enum: [running, needs_attention, completed, interrupted, unknown] }
       responses:
-        "200": { description: Activity list. `available` is false when no local source exists. }
+        "200":
+          description: Activity list. available is false when no local source exists.
   /v1/activities/{id}:
     get:
       summary: One activity
@@ -60,7 +61,8 @@ paths:
     get:
       summary: Quota snapshots
       responses:
-        "200": { description: Missing quota files are `available: false`, never demo values. }
+        "200":
+          description: Missing quota files are unavailable and never replaced with demo values.
   /v1/history:
     get:
       summary: Local run history

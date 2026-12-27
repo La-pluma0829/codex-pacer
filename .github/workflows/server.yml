@@ -53,7 +53,7 @@ jobs:
 
   macos-x64:
     name: macOS x64
-    runs-on: macos-13
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -80,18 +80,28 @@ jobs:
       - name: Build and package
         shell: pwsh
         run: ./scripts/build-server.ps1 -Architecture x64 -Configuration debug
+      - name: Unit tests
+        shell: pwsh
+        run: |
+          . ./scripts/windows/environment.ps1
+          swift test --filter Headless
+          if ($LASTEXITCODE -ne 0) { throw "Headless tests failed." }
       - name: Start demo and probe
         shell: pwsh
         run: |
-          $exe = "output/server/windows-x64/pacer-server.exe"
+          $exe = (Resolve-Path "output/server/windows-x64/pacer-server.exe").Path
           $refuse = Start-Process -FilePath $exe -ArgumentList "--host","0.0.0.0","--port","18420","--demo" -Wait -PassThru -NoNewWindow
           if ($refuse.ExitCode -eq 0) { throw "non-loopback without token should fail" }
           $proc = Start-Process -FilePath $exe -ArgumentList "--host","127.0.0.1","--port","18420","--demo" -PassThru
-          Start-Sleep -Seconds 2
+          Start-Sleep -Seconds 3
           curl.exe -sf http://127.0.0.1:18420/v1/health
+          if ($LASTEXITCODE -ne 0) { throw "health probe failed" }
           curl.exe -sf http://127.0.0.1:18420/v1/activities
+          if ($LASTEXITCODE -ne 0) { throw "activities probe failed" }
           curl.exe -sf http://127.0.0.1:18420/v1/quotas
+          if ($LASTEXITCODE -ne 0) { throw "quotas probe failed" }
           Stop-Process -Id $proc.Id -Force
+          if (-not (Test-Path "output/server/windows-x64/SHA256SUMS")) { throw "SHA256SUMS missing" }
       - uses: actions/upload-artifact@v5
         with:
           name: pacer-server-windows-x64

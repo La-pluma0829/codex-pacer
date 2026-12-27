@@ -14,8 +14,8 @@ if [[ -d "$BINDIR/CodexPacerPortable_PacerCore.bundle" ]]; then
   cp -R "$BINDIR/CodexPacerPortable_PacerCore.bundle" "$OUT/"
 fi
 if command -v shasum >/dev/null; then
-  (cd "$OUT" && shasum -a 256 pacer-server > SHA256SUMS)
+  (cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 shasum -a 256 > SHA256SUMS)
 else
-  (cd "$OUT" && sha256sum pacer-server > SHA256SUMS)
+  (cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 fi
 echo "$OUT/pacer-server"
