@@ -20,9 +20,11 @@ extension ProviderInstallationDetection {
             return urls.prefix(12).contains { $0.pathExtension.lowercased() == "app" && Bundle(url: $0)?.bundleIdentifier == bundleID }
         }
         func cliInstalled(_ name: String) -> Bool {
-            let paths = [userHome.appendingPathComponent(".local/bin").path] + systemBinDirectories +
-                MacExecutablePlatform.managerBinDirectories(environment: environment, userHome: userHome) +
-                (environment["PATH"] ?? "").split(separator: ":").prefix(128).map(String.init).filter { $0.hasPrefix("/") }
+            var paths = [userHome.appendingPathComponent(".local/bin").path]
+            paths.append(contentsOf: systemBinDirectories)
+            paths.append(contentsOf: MacExecutablePlatform.managerBinDirectories(environment: environment, userHome: userHome))
+            let pathEntries = (environment["PATH"] ?? "").split(separator: ":").prefix(128).map(String.init)
+            paths.append(contentsOf: pathEntries.filter { $0.hasPrefix("/") })
             return paths.contains {
                 CodexExecutableResolver.isExecutableFile(URL(fileURLWithPath: $0).appendingPathComponent(name))
             }

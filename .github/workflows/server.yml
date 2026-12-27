@@ -44,7 +44,8 @@ jobs:
         run: |
           swift --version
           bash scripts/build-server.sh debug
-          swift test --filter Headless
+          swift build --target PacerServerTests
+          "$(swift build --show-bin-path)/PacerServerTests-test-runner"
           bash scripts/test-server-examples.sh "$PWD/output/server/darwin-arm64/pacer-server"
       - uses: actions/upload-artifact@v5
         with:
@@ -61,7 +62,8 @@ jobs:
         run: |
           swift --version
           bash scripts/build-server.sh debug
-          swift test --filter Headless
+          swift build --target PacerServerTests
+          "$(swift build --show-bin-path)/PacerServerTests-test-runner"
           bash scripts/test-server-examples.sh "$PWD/output/server/darwin-x86_64/pacer-server"
       - uses: actions/upload-artifact@v5
         with:
@@ -84,7 +86,13 @@ jobs:
         shell: pwsh
         run: |
           . ./scripts/windows/environment.ps1
-          swift test --filter Headless
+          swift build --build-system native @taskSwiftFlags @taskSwiftTargetFlags --target PacerServerTests
+          if ($LASTEXITCODE -ne 0) { throw "Headless test build failed." }
+          $runner = Join-Path (swift build --build-system native @taskSwiftFlags @taskSwiftTargetFlags --show-bin-path) "PacerServerTests-test-runner.exe"
+          if (-not (Test-Path $runner)) {
+            $runner = Join-Path (swift build --show-bin-path) "PacerServerTests.exe"
+          }
+          & $runner
           if ($LASTEXITCODE -ne 0) { throw "Headless tests failed." }
       - name: Start demo and probe
         shell: pwsh
