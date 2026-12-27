@@ -32,6 +32,13 @@ try {
     Get-ChildItem -LiteralPath (Join-Path $taskRuntime.FullName "usr/bin") -Filter "*.dll" -File |
         Copy-Item -Destination $Stage -Force
     if (!(Test-Path -LiteralPath (Join-Path $Stage "swiftCore.dll"))) { throw "Missing Swift runtime." }
+    foreach ($file in @("docs/server-api.md", "openapi.yaml", "LICENSE")) {
+        Copy-Item -LiteralPath (Join-Path $taskRoot $file) -Destination $Stage
+    }
+    $notices = Join-Path $Stage "Licenses"
+    Copy-Item -LiteralPath (Join-Path $taskRoot "windows/ThirdParty/Swift") -Destination $notices -Recurse
+    Copy-Item -LiteralPath (Join-Path $taskRoot "native/Sources/CZstd/LICENSE") -Destination (Join-Path $notices "Zstd-LICENSE.txt")
+    Copy-Item -LiteralPath (Join-Path $taskRoot "native/Sources/CGzip/vendor/LICENSE") -Destination (Join-Path $notices "Zlib-LICENSE.txt")
     Copy-Item -LiteralPath (Join-Path $taskRoot "packaging/windows/start-pacer-server.ps1") -Destination $Stage
     @"
 Keep the PacerCore resources and Swift runtime DLLs beside pacer-server.exe.
@@ -56,3 +63,6 @@ This daemon does not ship the WPF desktop or installer.
     if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
 }
 Write-Output (Join-Path $Out "pacer-server.exe")
+if ($Architecture -eq "x64") {
+    & (Join-Path $taskRoot "packaging/windows/build-launcher.ps1") -Payload $Out -OutputDirectory (Join-Path $taskRoot "output/deliverables/windows-x64")
+}

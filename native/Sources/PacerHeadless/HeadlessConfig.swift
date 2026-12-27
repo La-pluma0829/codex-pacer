@@ -41,6 +41,8 @@ public struct HeadlessConfig: Equatable, Sendable {
         self.configPath = configPath
     }
 
+    public var modeName: String { demo ? "demo" : sample ? "sample" : "live" }
+
     public var isLoopback: Bool {
         ["127.0.0.1", "::1", "localhost"].contains(host)
     }
@@ -71,7 +73,19 @@ public enum HeadlessConfigError: Error, Equatable {
 }
 
 public enum HeadlessConfigLoader {
-    public static func load(arguments: [String], environment: [String: String] = ProcessInfo.processInfo.environment) throws -> HeadlessConfig {
+    // Match the IPv4 listener. Reject ambiguous octal, abbreviated and signed forms.
+    public static func isValidHost(_ host: String) -> Bool {
+        if host == "localhost" { return true }
+        guard host.utf8.count <= 15 else { return false }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 4 && parts.allSatisfy { part in
+            guard let byte = UInt8(part) else { return false }
+            return String(byte) == String(part)
+        }
+    }
+
+    public static func load(arguments: [String], environment: [String: String] = ProcessInfo.processInfo.environment,
+                            allowExternal: Bool? = nil) throws -> HeadlessConfig {
         var config = HeadlessConfig()
         if let envConfig = environment["PACER_CONFIG"], !envConfig.isEmpty {
             config.configPath = URL(fileURLWithPath: envConfig)
@@ -87,14 +101,22 @@ public enum HeadlessConfigLoader {
         if config.demo && config.sample {
             throw HeadlessConfigError.invalid("Use either --demo or --sample, not both")
         }
-        guard !config.host.isEmpty, !config.host.utf8.contains(0) else {
-            throw HeadlessConfigError.invalid("invalid bind address")
+        guard isValidHost(config.host) else {
+            throw HeadlessConfigError.invalid("Use an IPv4 address such as 127.0.0.1 or localhost.")
         }
         if !config.isLoopback && config.authToken?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false {
             throw HeadlessConfigError.nonLoopbackWithoutAuth
         }
         if let token = config.authToken, token.isEmpty || !token.utf8.allSatisfy({ (33...126).contains($0) }) {
             throw HeadlessConfigError.invalid("invalid bearer token")
+        }
+        // An explicit CLI bind remains an opt-in for existing scripts. The
+        // manager must separately authorize it, even for generated --host flags.
+        let cliConsent = !arguments.contains("--manage") &&
+            (arguments.contains("--host") || arguments.contains("--allow-external"))
+        let optedIn = allowExternal ?? cliConsent
+        if !config.isLoopback && !optedIn {
+            throw HeadlessConfigError.invalid("Non-loopback host requires explicit opt-in. Use external on in the manager or --allow-external for a headless config.")
         }
         guard (0.2...86400).contains(config.pollInterval) else {
             throw HeadlessConfigError.invalid("pollInterval must be between 0.2 and 86400 seconds")
@@ -176,6 +198,7 @@ public enum HeadlessConfigLoader {
             }
             switch arg {
             case "--host": config.host = try value()
+            case "--headless", "--manage", "--allow-external": break // Checked against the final host after merging.
             case "--port":
                 guard let port = Int(try value()) else { throw HeadlessConfigError.invalid("invalid --port") }
                 config.port = port
@@ -189,6 +212,9 @@ public enum HeadlessConfigLoader {
             case "--log-level": config.logLevel = try value()
             case "--log-format": config.logFormat = try value()
             case "--log-file": config.logFile = URL(fileURLWithPath: try value())
+            case "--live":
+                config.demo = false
+                config.sample = false
             case "--demo": config.demo = true
             case "--sample": config.sample = true
             case "--cors-origins":

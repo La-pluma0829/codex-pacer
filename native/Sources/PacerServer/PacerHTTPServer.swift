@@ -5,7 +5,7 @@ import PacerHeadless
 
 final class PacerHTTPServer: @unchecked Sendable {
     private let runtime: HeadlessRuntime
-    private let config: HeadlessConfig
+    let config: HeadlessConfig
     private let listener: UInt
     let boundPort: UInt16
 
@@ -14,8 +14,9 @@ final class PacerHTTPServer: @unchecked Sendable {
     private let streamSlots = DispatchSemaphore(value: 16)
     private let lock = NSLock()
     private var clients: [UInt: Task<Void, Never>] = [:]
+    private var stopRequested = false
 
-    init?(runtime: HeadlessRuntime, config: HeadlessConfig) {
+    private init?(runtime: HeadlessRuntime, config: HeadlessConfig) {
         var fd: UInt = 0
         guard var port = UInt16(exactly: config.port), !config.host.utf8.contains(0),
               config.host.withCString({ pacer_listen($0, &port, &fd) }) else { return nil }
@@ -24,6 +25,44 @@ final class PacerHTTPServer: @unchecked Sendable {
         self.runtime = runtime
         // Listener address, authorization and CORS stay fixed until restart.
         self.config = config
+    }
+
+    enum StartError: Error {
+        case runtime, bind
+
+        var message: String {
+            switch self {
+            case .runtime: return "Cannot start monitoring. Check the data directory and permissions."
+            case .bind: return "Cannot listen. The port may be in use or the host unavailable. Try host 127.0.0.1 and port 0."
+            }
+        }
+    }
+
+    static func start(config: HeadlessConfig, arguments: [String], environment: [String: String]) async throws -> PacerHTTPServer {
+        let log = HeadlessLog(level: config.logLevel, format: config.logFormat, file: config.logFile, maxBytes: config.logMaxBytes)
+        let runtime = HeadlessRuntime(config: config, log: log, startupArguments: arguments, environment: environment)
+        do {
+            try await runtime.start()
+        } catch {
+            log.error("start_failed", [:])
+            await runtime.stop()
+            throw StartError.runtime
+        }
+        guard let server = PacerHTTPServer(runtime: runtime, config: config) else {
+            await runtime.stop()
+            throw StartError.bind
+        }
+        log.info("listening", ["host": config.host, "port": String(server.boundPort)])
+        return server
+    }
+
+    // Stop only this listener. A subsequent start owns a fresh server and runtime.
+    func requestStop() {
+        lock.withLock { stopRequested = true }
+    }
+
+    fileprivate var stopping: Bool {
+        pacer_stopping() || lock.withLock { stopRequested }
     }
 
     // Blocking waits run outside Swift's cooperative executor. Each admitted
@@ -40,10 +79,11 @@ final class PacerHTTPServer: @unchecked Sendable {
             workers.notify(queue: io) { continuation.resume() }
         }
         pacer_cleanup()
+        await runtime.stop()
     }
 
     private func acceptLoop() {
-        while !pacer_stopping() {
+        while !stopping {
             var fd: UInt = 0
             let result = pacer_accept(listener, &fd)
             if result < 0 { Thread.sleep(forTimeInterval: 0.05) }
@@ -203,7 +243,7 @@ final class PacerHTTPServer: @unchecked Sendable {
         guard await blocking({ SocketSupport.write(client, Data(head.utf8)) }) else { return }
         let buffer = StreamBuffer()
         let id = await runtime.subscribe { buffer.enqueue($0) }
-        await blocking { buffer.drain(to: client) }
+        await blocking { buffer.drain(to: client, server: self) }
         await runtime.unsubscribe(id)
     }
 }
@@ -227,8 +267,8 @@ private final class StreamBuffer: @unchecked Sendable {
         bytes += event.payload.count
     }
 
-    func drain(to client: UInt) {
-        while !pacer_stopping(), !pacer_stream_ended(client) {
+    func drain(to client: UInt, server: PacerHTTPServer) {
+        while !server.stopping, !pacer_stream_ended(client) {
             condition.lock()
             if pending.isEmpty && !overflow { _ = condition.wait(until: Date().addingTimeInterval(0.25)) }
             if overflow { condition.unlock(); return }

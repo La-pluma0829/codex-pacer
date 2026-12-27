@@ -23,6 +23,11 @@ final class HeadlessConfigTests: XCTestCase {
     }
 
     func testInvalidListenerTokenAndPollDelayFailClosed() throws {
+        for host in ["", "127.1", "1.2.3.4.", "1..2.3", "256.0.0.1", "01.2.3.4", "+1.2.3.4", "::1", "localhost "] {
+            XCTAssertFalse(HeadlessConfigLoader.isValidHost(host))
+        }
+        XCTAssertTrue(HeadlessConfigLoader.isValidHost("localhost"))
+        XCTAssertTrue(HeadlessConfigLoader.isValidHost("192.168.255.254"))
         for args in [["--host", "0.0.0.0", "--auth-token", "--demo"],
                      ["--host", "0.0.0.0", "--auth-token", "   "],
                      ["--host", "127.0.0.1\0extra", "--auth-token", "synthetic"],
@@ -35,6 +40,30 @@ final class HeadlessConfigTests: XCTestCase {
         XCTAssertThrowsError(try HeadlessConfigLoader.load(arguments: ["--config", file.path], environment: [:]))
         XCTAssertFalse(HeadlessFileSystem().replace(file, with: Data()))
         XCTAssertFalse(try Data(contentsOf: file).isEmpty)
+    }
+
+    func testManagerConsentAndLiveOverrideSurviveFileAndEnvironmentDefaults() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try #"{"host":"0.0.0.0","demo":true}"#.write(to: file, atomically: true, encoding: .utf8)
+        let env = ["PACER_AUTH_TOKEN": "synthetic", "PACER_SAMPLE": "1"]
+        let args = ["--manage", "--config", file.path, "--live"]
+        XCTAssertThrowsError(try HeadlessConfigLoader.load(arguments: args, environment: env))
+        XCTAssertThrowsError(try HeadlessConfigLoader.load(arguments: args + ["--host", "0.0.0.0"],
+                                                          environment: env, allowExternal: false))
+        let config = try HeadlessConfigLoader.load(arguments: args, environment: env, allowExternal: true)
+        XCTAssertFalse(config.demo || config.sample)
+        XCTAssertFalse(config.isLoopback)
+        XCTAssertNotNil(config.authToken)
+        let runtime = HeadlessRuntime(config: config, startupArguments: args, environment: env)
+        try await runtime.reload()
+        try #"{"host":"127.0.0.1"}"#.write(to: file, atomically: true, encoding: .utf8)
+        do {
+            try await runtime.reload()
+            XCTFail("Reload changed the listener")
+        } catch is HeadlessConfigError {}
+        let after = await runtime.config
+        XCTAssertEqual(after, config)
     }
 
     func testCLIOverridesEnvironmentAndConfigFile() throws {

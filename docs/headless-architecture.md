@@ -73,6 +73,29 @@ GUI hosts (unchanged)
   and a `CryptoKit` adapter backed by Swift Crypto so the complete Core directory still
   compiles. Core sources keep their existing `canImport(CoreGraphics)` guards.
 
+## Launch and delivery
+
+The Linux self-extracting `.run`, macOS disk image launcher and Windows
+self-extracting `.exe` pass `--manage` when opened without arguments.
+The underlying CLI starts directly by default. Both paths share the same
+configuration validation, server and signal handlers. See the
+[quick start and runtime requirements](server-api.md#start).
+
+The manager keeps overrides in memory. Each `start` creates one listener
+and runtime. `stop` closes the listener, drains clients and awaits runtime
+cleanup before another start. EOF, exit and process signals also end the
+manager. A non-loopback bind requires a token plus explicit consent.
+Only `external on` grants it in the manager. A headless CLI bind via
+`--host` or `--allow-external` grants it for that invocation. Reload checks
+the original effective listener and token and cannot broaden access.
+
+The build stages the service directory separately from the download.
+CI uploads one launch file and its SHA256SUMS per target. Fresh runners
+test the downloaded file with a restricted environment and a synthetic
+data directory. Linux runs inside Ubuntu without a Swift installation.
+macOS checks both CPU builds separately. Windows uses the system .NET
+Framework launcher and the bundled Swift DLLs.
+
 ## Platform differences
 
 | Capability | macOS GUI | Windows GUI | Headless daemon |

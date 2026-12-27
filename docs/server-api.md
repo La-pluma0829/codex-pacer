@@ -26,16 +26,45 @@ in a mounted/synchronized directory. It cannot see a laptop's `~/.codex` or
 
 ## Start
 
-```bash
-bash scripts/build-server.sh
-./output/server/linux-x86_64/pacer-server --demo
-```
+Download the **Headless server** Actions artifact for your OS and CPU. Extract
+the artifact ZIP and check the single launch file against the adjacent
+`SHA256SUMS` before running it. Linux and Windows unpack temporarily. Keep the
+Mac image mounted until you exit.
+
+| File | Open the manager | System requirements |
+| --- | --- | --- |
+| `pacer-server-linux-x64.run` | `sha256sum -c SHA256SUMS`, then `chmod +x pacer-server-linux-x64.run` and `./pacer-server-linux-x64.run` | Ubuntu 24.04 x64 or compatible glibc system, Bash, coreutils, tar, gzip, SQLite, libstdc++, libatomic, libcurl, libxml2 and zlib. Swift shared libraries are included. Use a writable, executable `TMPDIR`. |
+| `pacer-server-macos-arm64.dmg` (Apple silicon) or `pacer-server-macos-x64.dmg` (Intel) | `shasum -a 256 -c SHA256SUMS`, then open the image and double-click **Pacer Server.command** | macOS 14+ with system Swift, SQLite and Terminal. CI uses ad hoc signing without notarization. Gatekeeper may block opening. |
+| `pacer-server-windows-x64.exe` | Compare `Get-FileHash .\pacer-server-windows-x64.exe -Algorithm SHA256` with the manifest, then double-click the EXE | Windows 10 x64 build 19041+ with .NET Framework 4.8, Visual C++ x64 runtime, system WinSQLite3 and writable Local AppData. Swift DLLs are included. The unsigned launcher may trigger SmartScreen. |
+
+The launcher opens **stopped** with no arguments. Enter `mode demo`, then
+`start` to try synthetic data. Enter `status` for the URL. Use `stop`, then
+`mode live` and `start` for local monitoring. `exit` or EOF stops the server
+and closes the manager. `help`, `docs` and `openapi` show the commands and API.
+
+While stopped, use `config PATH`, `data-dir PATH`, `host 127.0.0.1`, `port 0`
+or `mode sample`. Enter a path including spaces without quotes. Settings last
+for this session. A failed start leaves the manager open for corrections.
+
+For scripts, pass `--headless` to the launcher to start immediately, for
+example `./pacer-server-linux-x64.run --headless --demo --port 0`. Passing
+server flags alone also starts immediately. The underlying `pacer-server`
+binary defaults to headless mode even with no arguments. Use `--manage` for
+its interactive prompt. Headless mode keeps running when stdin closes.
 
 The server defaults to `127.0.0.1:18420`. It accepts IPv4 literals and maps
 `localhost` to `127.0.0.1`. Use port 0 to have the OS assign a free port.
 Read the actual address from the startup line or `/v1/meta`.
 
 ### Authentication and remote clients
+
+In the manager, enter `token` and type the secret at the hidden prompt.
+For a non-loopback address, also enter `external on` before `start`, even
+when the address came from `--host`. `external off` revokes consent. Select
+`host 127.0.0.1` to return to local listening. In headless mode an explicit
+`--host` counts as consent. A non-loopback host inherited from JSON or
+`PACER_HOST` requires `--allow-external`. Every non-loopback bind requires
+a token. Enabling external access alone never changes the bind address.
 
 Use a strong, randomly generated token in `PACER_AUTH_TOKEN` or a protected
 config file. CLI arguments may be visible in process listings. A configured
@@ -55,6 +84,10 @@ authorization headers from access logs. A token alone does not encrypt traffic.
 
 | Flag | Meaning |
 | --- | --- |
+| `--manage` | Open the manager and wait for `start`. Use its token prompt or a protected configuration. |
+| `--headless` | Start immediately and ignore stdin. |
+| `--allow-external` | Accept an inherited non-loopback bind in headless mode. |
+| `--live` | Clear inherited demo and sample settings. |
 | `--host` | Bind address. Non-loopback requires a token or the process exits 2. |
 | `--port` | TCP port. |
 | `--config` | JSON file. See `config.example.json`. |
@@ -137,20 +170,17 @@ python3 examples/plugin/attention_watch.py --once
 - Linux: `packaging/systemd/pacer-server.service`
 - Windows: `packaging/windows/start-pacer-server.ps1`
 
-## Release builds and runtime files
+## Building locally
 
 Run `bash scripts/build-server.sh` on Linux or macOS. On Windows x64 run
 `./scripts/windows/setup-swift.ps1` followed by `./scripts/build-server.ps1`
-in PowerShell. Packages are under `output/server/<platform>-<architecture>/`.
+in PowerShell. Find the file and its manifest under
+`output/deliverables/<platform>/`. Run
+`python3 scripts/qa-verify-deliverable.py <path-to-file>` on the matching OS
+with Python 3.9+ to check the checksum and exercise both modes.
 
-Keep the entire package together. Verify from inside the directory with
-`sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS.
-On Windows compare each relative path in the manifest using
-`Get-FileHash -Algorithm SHA256`. After extracting a Unix CI artifact, use
-`chmod +x pacer-server` if the executable bit was lost.
-
-| Platform | Runtime |
-| --- | --- |
-| Linux x64 | Ubuntu 24.04-compatible system libraries including `libsqlite3-0`, matching Swift 6.4.2 shared libraries and the packaged Core `.resources` directory. Check `ldd ./pacer-server` and add the toolchain's `usr/lib/swift/linux` to `LD_LIBRARY_PATH` if needed. |
-| macOS arm64 or x64 | macOS 14 or newer with system Swift and SQLite. Keep the Core `.bundle` alongside the executable. |
-| Windows x64 | Windows 10 build 19041 or newer with system `winsqlite3`, the Visual C++ runtime, the packaged Swift DLLs and Core `.resources` directory. |
+For service hosting, the build also stages an unpacked directory at
+`output/server/<platform>-<architecture>/`. Keep the Core resources and
+any DLLs beside the executable. The unpacked Linux binary needs matching
+Swift libraries installed separately. Check `ldd ./pacer-server` for missing
+libraries. The unpacked Windows binary does not use the .NET launcher.

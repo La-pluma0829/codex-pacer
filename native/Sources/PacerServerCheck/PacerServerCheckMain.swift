@@ -40,6 +40,31 @@ struct PacerServerCheckMain {
             try expect(config.host == "0.0.0.0", "host")
             try expect(config.authToken == "secret-token", "token")
         }
+        await check("external access requires both explicit consent and authentication") {
+            let env = ["PACER_HOST": "0.0.0.0", "PACER_AUTH_TOKEN": "synthetic"]
+            let host = ["--host", "0.0.0.0"]
+            do {
+                _ = try HeadlessConfigLoader.load(arguments: [], environment: env)
+                throw CheckError("inherited listener accepted")
+            } catch is HeadlessConfigError {}
+            do {
+                _ = try HeadlessConfigLoader.load(arguments: host, environment: env, allowExternal: false)
+                throw CheckError("manager consent bypassed")
+            } catch is HeadlessConfigError {}
+            do {
+                _ = try HeadlessConfigLoader.load(arguments: host, environment: [:], allowExternal: true)
+                throw CheckError("unauthenticated listener accepted")
+            } catch HeadlessConfigError.nonLoopbackWithoutAuth {}
+            do {
+                _ = try HeadlessConfigLoader.load(arguments: ["--manage"] + host, environment: env)
+                throw CheckError("managed host implied consent")
+            } catch is HeadlessConfigError {}
+            let managed = try HeadlessConfigLoader.load(arguments: ["--manage", "--live"], environment: env,
+                                                         allowExternal: true)
+            try expect(managed.modeName == "live" && !managed.isLoopback, "manager opt-in")
+            let config = try HeadlessConfigLoader.load(arguments: ["--headless", "--allow-external"], environment: env)
+            try expect(config.host == "0.0.0.0" && config.authToken != nil, "authenticated opt-in")
+        }
         await check("CLI overrides environment and config file") {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("pacer-config-\(UUID().uuidString).json")
             try #"{"host":"127.0.0.1","port":19000,"authToken":"from-file"}"#.write(to: file, atomically: true, encoding: .utf8)

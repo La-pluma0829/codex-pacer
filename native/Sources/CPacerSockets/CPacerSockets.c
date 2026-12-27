@@ -28,6 +28,7 @@ bool pacer_stopping(void) { return InterlockedCompareExchange(&stopping, 0, 0) !
 #include <poll.h>
 #include <stdatomic.h>
 #include <sys/socket.h>
+#include <termios.h>
 #include <unistd.h>
 typedef int Socket;
 typedef size_t SocketCount;
@@ -38,6 +39,46 @@ static void handle_signal(int number) {
     atomic_store_explicit(&stopping, true, memory_order_relaxed);
 }
 bool pacer_stopping(void) { return atomic_load_explicit(&stopping, memory_order_relaxed); }
+#endif
+
+// Signals end the entire process, including an idle management shell.
+// They stay installed across listener stops and restarts.
+void pacer_install_signals(void) {
+#ifdef _WIN32
+    SetConsoleCtrlHandler(console_event, TRUE);
+#else
+    signal(SIGPIPE, SIG_IGN);
+    signal(SIGTERM, handle_signal);
+    signal(SIGINT, handle_signal);
+#endif
+}
+
+#ifdef _WIN32
+static DWORD original_mode;
+bool pacer_console_interactive(void) {
+    DWORD mode;
+    return GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode) != 0;
+}
+bool pacer_console_hide_input(void) {
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    return GetConsoleMode(input, &original_mode) &&
+           SetConsoleMode(input, original_mode & ~(DWORD)ENABLE_ECHO_INPUT);
+}
+void pacer_console_restore_input(void) {
+    SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), original_mode);
+}
+#else
+static struct termios original_mode;
+bool pacer_console_interactive(void) { return isatty(STDIN_FILENO) != 0; }
+bool pacer_console_hide_input(void) {
+    if (tcgetattr(STDIN_FILENO, &original_mode) < 0) return false;
+    struct termios mode = original_mode;
+    mode.c_lflag &= ~(tcflag_t)(ECHO | ECHONL);
+    return tcsetattr(STDIN_FILENO, TCSANOW, &mode) == 0;
+}
+void pacer_console_restore_input(void) {
+    tcsetattr(STDIN_FILENO, TCSANOW, &original_mode);
+}
 #endif
 
 void pacer_shutdown(uintptr_t fd) {
@@ -58,7 +99,6 @@ void pacer_close(uintptr_t fd) {
 
 void pacer_cleanup(void) {
 #ifdef _WIN32
-    SetConsoleCtrlHandler(console_event, FALSE);
     WSACleanup();
 #endif
 }
@@ -76,12 +116,8 @@ bool pacer_listen(const char *host, uint16_t *port, uintptr_t *listener) {
 #ifdef _WIN32
     WSADATA data;
     if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return false;
-    SetConsoleCtrlHandler(console_event, TRUE);
     int size = sizeof(struct sockaddr_in);
 #else
-    signal(SIGPIPE, SIG_IGN);
-    signal(SIGTERM, handle_signal);
-    signal(SIGINT, handle_signal);
     socklen_t size = sizeof(struct sockaddr_in);
 #endif
     struct sockaddr_in address = {0};

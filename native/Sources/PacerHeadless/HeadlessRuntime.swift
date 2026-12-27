@@ -95,7 +95,9 @@ public actor HeadlessRuntime {
         guard let file = startupConfig.configPath else { return }
         var environment = startupEnvironment
         environment["PACER_CONFIG"] = file.path
-        let next = try HeadlessConfigLoader.load(arguments: startupArguments, environment: environment)
+        // Carry the consent of this listener through reload, including manager sessions.
+        let next = try HeadlessConfigLoader.load(arguments: startupArguments, environment: environment,
+                                                 allowExternal: !startupConfig.isLoopback)
         // Never change the security context of the bound listener or any
         // already-authorized stream. Source monitors and logs also need restart.
         var expected = startupConfig
@@ -212,11 +214,7 @@ public actor HeadlessRuntime {
                               retryingThreads: retries.count, probe: "sqlite_readonly")
     }
 
-    public var modeName: String {
-        if config.demo { return "demo" }
-        if config.sample { return "sample" }
-        return "live"
-    }
+    public var modeName: String { config.modeName }
 
     public func refresh(forceEvents: Bool) async {
         let homes = HeadlessHomes.resolve(config: config)

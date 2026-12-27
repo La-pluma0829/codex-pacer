@@ -20,17 +20,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y binutils libcurl4-openssl-dev libedit2 libsqlite3-dev libxml2-dev zlib1g-dev libpython3-dev libncurses-dev g++-14 libstdc++-14-dev
-          curl -fsSL --retry 3 -o /tmp/swift.tar.gz https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz
-          sudo tar -xzf /tmp/swift.tar.gz -C /opt
-          echo "/opt/swift-6.4.2-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
+          version="$(jq -er .swiftVersion windows/toolchain-lock.json)"
+          toolchain="swift-$version-RELEASE-ubuntu24.04"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/swift.tar.gz" "https://download.swift.org/swift-$version-release/ubuntu2404/swift-$version-RELEASE/$toolchain.tar.gz"
+          tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$toolchain/usr/bin" >> "$GITHUB_PATH"
       - name: Build, test, and run examples
         run: |
+          set -o pipefail
           swift --version
-          bash scripts/build-server.sh release
+          bash scripts/build-server.sh release | tee "$RUNNER_TEMP/server-build.log"
+          server="$(tail -n 1 "$RUNNER_TEMP/server-build.log")"
+          test -x "$server"
           swift test --filter Headless
           swift build -c release --product pacer-server-check
           "$(swift build -c release --show-bin-path)/pacer-server-check"
-          server="$PWD/output/server/linux-x86_64/pacer-server"
           ldd "$server"
           python3 scripts/test-server-network.py "$server"
           bash scripts/test-server-examples.sh "$server"
@@ -38,7 +42,7 @@ jobs:
         with:
           name: pacer-server-linux-x64
           if-no-files-found: error
-          path: output/server/linux-x86_64/
+          path: output/deliverables/linux-x64/
 
   macos-arm:
     name: macOS arm64
@@ -48,18 +52,20 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Build, test, and run examples
         run: |
+          set -o pipefail
           swift --version
-          bash scripts/build-server.sh release
+          bash scripts/build-server.sh release | tee "$RUNNER_TEMP/server-build.log"
+          server="$(tail -n 1 "$RUNNER_TEMP/server-build.log")"
+          test -x "$server"
           swift build -c release --product pacer-server-check
           "$(swift build -c release --show-bin-path)/pacer-server-check"
-          server="$PWD/output/server/darwin-arm64/pacer-server"
           python3 scripts/test-server-network.py "$server"
           bash scripts/test-server-examples.sh "$server"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: pacer-server-macos-arm64
           if-no-files-found: error
-          path: output/server/darwin-arm64/
+          path: output/deliverables/macos-arm64/
       - name: Test shared Core and Mac host compatibility
         run: make test TEST_FILTER='GrokHarnessTests|CodexHookLocalInspectorTests|ProviderInstallationMacTests|PresentationEnumCodableTests'
       - name: Build the shipping macOS app and relaunch helper
@@ -73,18 +79,20 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Build, test, and run examples
         run: |
+          set -o pipefail
           swift --version
-          bash scripts/build-server.sh release
+          bash scripts/build-server.sh release | tee "$RUNNER_TEMP/server-build.log"
+          server="$(tail -n 1 "$RUNNER_TEMP/server-build.log")"
+          test -x "$server"
           swift build -c release --product pacer-server-check
           "$(swift build -c release --show-bin-path)/pacer-server-check"
-          server="$PWD/output/server/darwin-x86_64/pacer-server"
           python3 scripts/test-server-network.py "$server"
           bash scripts/test-server-examples.sh "$server"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: pacer-server-macos-x64
           if-no-files-found: error
-          path: output/server/darwin-x86_64/
+          path: output/deliverables/macos-x64/
 
   windows:
     name: Windows x64
@@ -129,25 +137,65 @@ jobs:
         run: |
           $exe = (Resolve-Path "output/server/windows-x64/pacer-server.exe").Path
           $env:PACER_AUTH_TOKEN = [Guid]::NewGuid().ToString()
-          $proc = Start-Process -FilePath $exe -ArgumentList "--demo" -PassThru
+          $start = [Diagnostics.ProcessStartInfo]::new($exe, "--demo --port 0")
+          $start.UseShellExecute = $false
+          $start.RedirectStandardOutput = $true
+          $proc = [Diagnostics.Process]::Start($start)
           try {
-            $headers = @{Authorization = "Bearer $env:PACER_AUTH_TOKEN"}
-            for ($attempt = 0; $attempt -lt 20; $attempt++) {
-              if ($proc.HasExited) { throw "Demo exited unexpectedly." }
-              try {
-                Invoke-RestMethod -Uri http://127.0.0.1:18420/v1/health -Headers $headers -TimeoutSec 2 -ErrorAction Stop | Out-Null
-                break
-              } catch {
-                if ($attempt -eq 19) { throw }
-                Start-Sleep -Milliseconds 500
-              }
+            $line = $proc.StandardOutput.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(20)).GetAwaiter().GetResult()
+            if ($line -notmatch '^pacer-server listening on (http://127\.0\.0\.1:\d+) mode=demo$') {
+              throw "Missing demo listener address."
             }
-            ./examples/powershell/client.ps1 | Out-Null
+            ./examples/powershell/client.ps1 -Base $Matches[1] | Out-Null
           } finally {
             if (!$proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+            $proc.Dispose()
           }
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: pacer-server-windows-x64
           if-no-files-found: error
-          path: output/server/windows-x64/
+          path: output/deliverables/windows-x64/
+
+  smoke:
+    name: Verify downloaded ${{ matrix.platform }}
+    needs: [linux, macos-arm, macos-x64, windows]
+    # Exercise the available downloads even if a different build failed.
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-24.04, extension: run }
+          - { platform: macos-arm64, runner: macos-26, extension: dmg }
+          - { platform: macos-x64, runner: macos-15-intel, extension: dmg }
+          - { platform: windows-x64, runner: windows-2025, extension: exe }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      PACKAGE: download/pacer-server-${{ matrix.platform }}.${{ matrix.extension }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: scripts/qa-verify-deliverable.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: pacer-server-${{ matrix.platform }}
+          path: download
+      - name: Verify on stock Ubuntu without the Swift toolchain
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD:/qa:ro" -w /qa -e PACKAGE ubuntu:24.04 bash -ec '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends python3 libsqlite3-0 libstdc++6 libatomic1 libcurl4t64 libxml2 zlib1g
+            python3 scripts/qa-verify-deliverable.py "$PACKAGE"
+          '
+      - name: Verify read-only mounted image
+        if: runner.os == 'macOS'
+        run: python3 scripts/qa-verify-deliverable.py "$PACKAGE"
+      - name: Verify without Swift setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python scripts/qa-verify-deliverable.py "$env:PACKAGE"
