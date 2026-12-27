@@ -1,21 +1,22 @@
 import Foundation
+import PacerCore
 
 public enum HeadlessRedaction {
     private static let sensitiveKeys: Set<String> = [
-        "authorization", "cookie", "set-cookie", "apikey", "api_key", "api-key", "token",
-        "authtoken", "auth_token", "password", "secret", "prompt", "reply", "response",
+        "authorization", "cookie", "setcookie", "apikey", "token", "accesstoken", "refreshtoken",
+        "authtoken", "password", "secret", "prompt", "reply", "response", "currenttask",
         "email", "account", "credential", "credentials"
     ]
+
+    static func sensitiveKey(_ key: String) -> Bool {
+        sensitiveKeys.contains(key.lowercased().filter { $0 != "-" && $0 != "_" })
+    }
 
     public static func redact(_ value: Any) -> Any {
         if let dictionary = value as? [String: Any] {
             var result: [String: Any] = [:]
             for (key, item) in dictionary {
-                if sensitiveKeys.contains(key.lowercased()) {
-                    result[key] = "********"
-                } else {
-                    result[key] = redact(item)
-                }
+                result[key] = sensitiveKey(key) ? "********" : redact(item)
             }
             return result
         }
@@ -24,28 +25,29 @@ public enum HeadlessRedaction {
         return value
     }
 
+    // Never copy a capture into the replacement. This is a last check for
+    // credentials, not a way to make arbitrary conversation text safe.
+    private static let sensitive = try! NSRegularExpression(pattern: [
+        #"bearer\s+[^\s"',;]+"#,
+        #"(?:api[_-]?key|(?:access[_-]?|refresh[_-]?|auth[_-]?)?token|password|secret|authorization|cookie)["']?\s*[:=]\s*[^\r\n]+"#,
+        #"sk-[a-z0-9._~+/=-]+"#,
+        #"[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}"#
+    ].joined(separator: "|"), options: .caseInsensitive)
+
     public static func redact(text: String) -> String {
-        var output = text
-        let patterns = [
-            #"(?i)(bearer\s+)[A-Za-z0-9._\-]+"#,
-            #"(?i)(api[_-]?key\s*[:=]\s*)\S+"#,
-            #"(?i)(sk-[A-Za-z0-9]{8,})"#,
-            #"[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}"#
-        ]
-        for pattern in patterns {
-            if let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) {
-                let range = NSRange(output.startIndex..<output.endIndex, in: output)
-                let template = pattern.contains("(") ? "$1********" : "********"
-            output = regex.stringByReplacingMatches(in: output, range: range, withTemplate: template)
-            }
-        }
-        return output
+        sensitive.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "********")
     }
 
     public static func containsSensitive(_ text: String) -> Bool {
-        let lowered = text.lowercased()
-        if lowered.contains("sk-") { return true }
-        if lowered.contains("bearer ") && !lowered.contains("********") { return true }
-        return text.range(of: #"[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}"#, options: [.regularExpression, .caseInsensitive]) != nil
+        sensitive.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    // Keep local UUIDs usable by diagnostics. Other IDs can contain names,
+    // file paths, tool call arguments or arbitrary provider text.
+    static func activityID(_ id: String) -> String {
+        if id.hasPrefix("local:"), let uuid = UUID(uuidString: String(id.dropFirst(6))) {
+            return "local:" + uuid.uuidString.lowercased()
+        }
+        return CompletionDismissalStore.digest(["activity", id])
     }
 }

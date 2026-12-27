@@ -51,15 +51,15 @@ public struct HeadlessConfig: Equatable, Sendable {
             "port": port,
             "authToken": authToken == nil ? NSNull() : "********",
             "authEnabled": authToken != nil,
-            "providers": providers,
+            "providers": providers.filter { Self.defaultProviders.contains($0) },
             "enableDiagnostics": enableDiagnostics,
             "dataDirectory": dataDirectory == nil ? NSNull() : "<configured>",
-            "logLevel": logLevel,
-            "logFormat": logFormat,
+            "logLevel": ["debug", "info", "error"].contains(logLevel) ? logLevel : "unknown",
+            "logFormat": ["json", "text"].contains(logFormat) ? logFormat : "unknown",
             "logFile": logFile == nil ? NSNull() : "<configured>",
             "demo": demo,
             "sample": sample,
-            "corsOrigins": corsOrigins,
+            "corsOrigins": corsOrigins.map { $0 == "*" ? "*" : "<configured>" },
             "pollInterval": pollInterval
         ]
     }
@@ -74,7 +74,6 @@ public enum HeadlessConfigLoader {
     public static func load(arguments: [String], environment: [String: String] = ProcessInfo.processInfo.environment) throws -> HeadlessConfig {
         var config = HeadlessConfig()
         if let envConfig = environment["PACER_CONFIG"], !envConfig.isEmpty {
-            config = try merge(file: URL(fileURLWithPath: envConfig), into: config)
             config.configPath = URL(fileURLWithPath: envConfig)
         }
         applyEnvironment(environment, to: &config)
@@ -88,8 +87,17 @@ public enum HeadlessConfigLoader {
         if config.demo && config.sample {
             throw HeadlessConfigError.invalid("Use either --demo or --sample, not both")
         }
-        if !config.isLoopback && (config.authToken == nil || config.authToken?.isEmpty == true) {
+        guard !config.host.isEmpty, !config.host.utf8.contains(0) else {
+            throw HeadlessConfigError.invalid("invalid bind address")
+        }
+        if !config.isLoopback && config.authToken?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false {
             throw HeadlessConfigError.nonLoopbackWithoutAuth
+        }
+        if let token = config.authToken, token.isEmpty || !token.utf8.allSatisfy({ (33...126).contains($0) }) {
+            throw HeadlessConfigError.invalid("invalid bearer token")
+        }
+        guard (0.2...86400).contains(config.pollInterval) else {
+            throw HeadlessConfigError.invalid("pollInterval must be between 0.2 and 86400 seconds")
         }
         if config.port < 0 || config.port > 65535 {
             throw HeadlessConfigError.invalid("port must be between 0 and 65535")
@@ -97,30 +105,40 @@ public enum HeadlessConfigLoader {
         return config
     }
 
+    // Decode the options as their declared types. A misspelled boolean or
+    // malformed path must not silently enable live collection from the default home.
+    private struct FileOptions: Decodable {
+        var host, authToken, dataDir, logLevel, logFormat, logFile: String?
+        var port, logMaxBytes: Int?
+        var providers, corsOrigins: [String]?
+        var enableDiagnostics, demo, sample: Bool?
+        var pollInterval: Double?
+    }
+
     public static func merge(file: URL, into base: HeadlessConfig) throws -> HeadlessConfig {
-        let data = try Data(contentsOf: file)
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw HeadlessConfigError.invalid("config file must be a JSON object")
-        }
+        let data = try HeadlessFileSystem().readRegularFile(file, maximumBytes: 1 << 20)
+        let options = try JSONDecoder().decode(FileOptions.self, from: data)
         var config = base
-        if let host = object["host"] as? String { config.host = host }
-        if let port = object["port"] as? Int { config.port = port }
-        if let token = object["authToken"] as? String { config.authToken = token.isEmpty ? nil : token }
-        if let providers = object["providers"] as? [String] { config.providers = providers }
-        if let diagnostics = object["enableDiagnostics"] as? Bool { config.enableDiagnostics = diagnostics }
-        if let dataDir = object["dataDir"] as? String, !dataDir.isEmpty {
+        if let host = options.host { config.host = host }
+        if let port = options.port { config.port = port }
+        if let token = options.authToken { config.authToken = token.isEmpty ? nil : token }
+        if let providers = options.providers { config.providers = providers }
+        if let diagnostics = options.enableDiagnostics { config.enableDiagnostics = diagnostics }
+        if let dataDir = options.dataDir, !dataDir.isEmpty {
+            guard !dataDir.utf8.contains(0) else { throw HeadlessConfigError.invalid("invalid dataDir") }
             config.dataDirectory = URL(fileURLWithPath: dataDir, isDirectory: true)
         }
-        if let logLevel = object["logLevel"] as? String { config.logLevel = logLevel }
-        if let logFormat = object["logFormat"] as? String { config.logFormat = logFormat }
-        if let logFile = object["logFile"] as? String, !logFile.isEmpty {
+        if let logLevel = options.logLevel { config.logLevel = logLevel }
+        if let logFormat = options.logFormat { config.logFormat = logFormat }
+        if let logFile = options.logFile, !logFile.isEmpty {
+            guard !logFile.utf8.contains(0) else { throw HeadlessConfigError.invalid("invalid logFile") }
             config.logFile = URL(fileURLWithPath: logFile)
         }
-        if let maxBytes = object["logMaxBytes"] as? Int { config.logMaxBytes = maxBytes }
-        if let demo = object["demo"] as? Bool { config.demo = demo }
-        if let sample = object["sample"] as? Bool { config.sample = sample }
-        if let origins = object["corsOrigins"] as? [String] { config.corsOrigins = origins }
-        if let interval = object["pollInterval"] as? Double { config.pollInterval = interval }
+        if let maxBytes = options.logMaxBytes { config.logMaxBytes = maxBytes }
+        if let demo = options.demo { config.demo = demo }
+        if let sample = options.sample { config.sample = sample }
+        if let origins = options.corsOrigins { config.corsOrigins = origins }
+        if let interval = options.pollInterval { config.pollInterval = interval }
         return config
     }
 
@@ -151,7 +169,9 @@ public enum HeadlessConfigLoader {
             let arg = arguments[index]
             func value() throws -> String {
                 index += 1
-                guard index < arguments.count else { throw HeadlessConfigError.invalid("missing value for \(arg)") }
+                guard index < arguments.count, !arguments[index].hasPrefix("--") else {
+                    throw HeadlessConfigError.invalid("missing value for \(arg)")
+                }
                 return arguments[index]
             }
             switch arg {
@@ -176,7 +196,7 @@ public enum HeadlessConfigLoader {
             case "--help", "-h":
                 throw HeadlessConfigError.invalid("help")
             default:
-                if arg.hasPrefix("-") { throw HeadlessConfigError.invalid("unknown argument \(arg)") }
+                throw HeadlessConfigError.invalid("unknown argument")
             }
             index += 1
         }

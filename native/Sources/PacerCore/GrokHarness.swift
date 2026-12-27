@@ -14,7 +14,6 @@ package protocol RegularTailReader: Sendable {
 }
 
 package enum GrokHarness {
-    #if os(macOS)
     static let definition = LocalHarnessDefinition(
         descriptor: .init(id: .grok, name: "Grok Bot", symbol: "g.circle",
             brand: .init(dark: .init(0xDBE4EE), light: .init(0x39424E), accentLift: 0.81, accentLuminance: 0.24),
@@ -22,7 +21,6 @@ package enum GrokHarness {
         platforms: [.macOS], home: ".grokbot", dataFile: "local-exec-daemon.log", windowsExecutables: [],
         macApplicationNames: ["Grok Bot"], macBundleIdentifiers: ["com.anysphere.sand"], macTeamIdentifier: "DCNK4UB866",
         makeMonitor: { GrokMonitor(io: $0) })
-    #endif
 
     private struct Span: Decodable {
         let event: String
@@ -50,7 +48,6 @@ package enum GrokHarness {
     }
 }
 
-#if os(macOS)
 actor GrokMonitor: LocalHarnessMonitor {
     private let io: LocalHarnessIO
     private var watcher: ActivityLogWatcher?
@@ -111,7 +108,6 @@ actor GrokMonitor: LocalHarnessMonitor {
         publish = nil
     }
 }
-#endif
 
 package struct GrokBoard: Sendable, Equatable {
     package struct Bot: Identifiable, Sendable, Equatable {

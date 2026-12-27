@@ -1,41 +1,58 @@
 param(
     [ValidateSet("x64", "arm64")]
     [string]$Architecture = "x64",
+    [ValidateSet("release", "debug")]
     [string]$Configuration = "release"
 )
 $ErrorActionPreference = "Stop"
 $env:PACER_ARCHITECTURE = $Architecture
 . (Join-Path $PSScriptRoot "windows/environment.ps1")
+if (!$taskRuntime -or $taskHostArchitecture -ne $Architecture) {
+    throw "Run scripts/windows/setup-swift.ps1 on a matching host to install the pinned Swift runtime."
+}
 Set-Location $taskRoot
 swift --version
 if ($LASTEXITCODE -ne 0) { throw "Swift is not available after loading the Windows toolchain environment." }
 swift build --build-system native @taskSwiftFlags @taskSwiftTargetFlags -c $Configuration --product pacer-server
 if ($LASTEXITCODE -ne 0) { throw "pacer-server build failed." }
 $BinDir = swift build --build-system native @taskSwiftFlags @taskSwiftTargetFlags -c $Configuration --product pacer-server --show-bin-path
+if ($LASTEXITCODE -ne 0) { throw "Cannot locate pacer-server." }
 $Out = Join-Path $taskRoot "output/server/windows-$Architecture"
-New-Item -ItemType Directory -Force -Path $Out | Out-Null
-Copy-Item (Join-Path $BinDir "pacer-server.exe") (Join-Path $Out "pacer-server.exe") -Force
-$Bundle = Join-Path $BinDir "CodexPacerPortable_PacerCore.bundle"
-if (Test-Path $Bundle) { Copy-Item $Bundle (Join-Path $Out "CodexPacerPortable_PacerCore.bundle") -Recurse -Force }
-$Resources = Join-Path $BinDir "CodexPacerPortable_PacerCore.resources"
-if (Test-Path $Resources) { Copy-Item $Resources (Join-Path $Out "CodexPacerPortable_PacerCore.resources") -Recurse -Force }
-Get-ChildItem $BinDir -Filter "*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
-    Copy-Item $_.FullName (Join-Path $Out $_.Name) -Force
-}
-$taskSwiftRoot = if ($env:PACER_SWIFT_ROOT) { $env:PACER_SWIFT_ROOT } else { Join-Path $taskRoot "output/toolchains/swift" }
-$taskRuntime = Get-ChildItem -LiteralPath (Join-Path $taskSwiftRoot "Runtimes") -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
-if ($taskRuntime) {
-    Get-ChildItem (Join-Path $taskRuntime.FullName "usr/bin") -Filter "*.dll" -ErrorAction SilentlyContinue | ForEach-Object {
-        Copy-Item $_.FullName (Join-Path $Out $_.Name) -Force
+$Stage = "$Out.tmp.$([Guid]::NewGuid())"
+New-Item -ItemType Directory -Path $Stage -Force | Out-Null
+try {
+    Copy-Item -LiteralPath (Join-Path $BinDir "pacer-server.exe") -Destination $Stage
+    $bundles = @(Get-ChildItem -LiteralPath $BinDir -Directory | Where-Object {
+        $_.Name -in @("CodexPacerPortable_PacerCore.resources", "CodexPacerPortable_PacerCore.bundle")
+    })
+    if (!$bundles.Count) { throw "Missing PacerCore resources." }
+    $bundles | Copy-Item -Destination $Stage -Recurse
+    Get-ChildItem -LiteralPath $BinDir -Filter "*.dll" -File |
+        Where-Object Name -ne "PacerWindowsBridge.dll" | Copy-Item -Destination $Stage
+    Get-ChildItem -LiteralPath (Join-Path $taskRuntime.FullName "usr/bin") -Filter "*.dll" -File |
+        Copy-Item -Destination $Stage -Force
+    if (!(Test-Path -LiteralPath (Join-Path $Stage "swiftCore.dll"))) { throw "Missing Swift runtime." }
+    Copy-Item -LiteralPath (Join-Path $taskRoot "packaging/windows/start-pacer-server.ps1") -Destination $Stage
+    @"
+Keep the PacerCore resources and Swift runtime DLLs beside pacer-server.exe.
+This daemon does not ship the WPF desktop or installer.
+"@ | Set-Content (Join-Path $Stage "DLLS.txt") -Encoding utf8
+    $hashes = Get-ChildItem -LiteralPath $Stage -Recurse -File | Sort-Object FullName | ForEach-Object {
+        $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        $relative = $_.FullName.Substring($Stage.Length + 1).Replace('\', '/')
+        "$hash  $relative"
     }
+    [IO.File]::WriteAllLines((Join-Path $Stage "SHA256SUMS"), [string[]]$hashes)
+
+    # Avoid nesting resources or shipping stale DLLs on repeated builds.
+    if (Test-Path -LiteralPath $Out) { Move-Item -LiteralPath $Out -Destination "$Stage.previous" }
+    try { Move-Item -LiteralPath $Stage -Destination $Out }
+    catch {
+        if (Test-Path -LiteralPath "$Stage.previous") { Move-Item -LiteralPath "$Stage.previous" -Destination $Out }
+        throw
+    }
+    if (Test-Path -LiteralPath "$Stage.previous") { Remove-Item -LiteralPath "$Stage.previous" -Recurse -Force }
+} finally {
+    if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
 }
-@"
-Windows packages include pacer-server.exe, the PacerCore resource bundle, and Swift runtime DLLs.
-Keep those files beside the executable. This daemon does not ship the WPF desktop or installer.
-"@ | Set-Content (Join-Path $Out "DLLS.txt")
-$hashes = Get-ChildItem $Out -File | Where-Object { $_.Name -ne "SHA256SUMS" } | Sort-Object Name | ForEach-Object {
-    $hash = Get-FileHash $_.FullName -Algorithm SHA256
-    "$($hash.Hash.ToLower())  $($_.Name)"
-}
-$hashes | Set-Content (Join-Path $Out "SHA256SUMS")
 Write-Output (Join-Path $Out "pacer-server.exe")

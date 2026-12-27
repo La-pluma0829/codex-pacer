@@ -3,7 +3,7 @@ const token = process.env.PACER_AUTH_TOKEN;
 const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
 async function get(path) {
-  const response = await fetch(base + path, { headers });
+  const response = await fetch(base + path, { headers, redirect: "error", signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(`${path} -> ${response.status}`);
   return response.json();
 }

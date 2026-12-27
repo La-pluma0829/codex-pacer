@@ -5,7 +5,10 @@ info:
   description: |
     Passive read-only HTTP/1.1 API for Codex Pacer. The daemon never starts or
     answers tasks and never returns prompts, replies, credentials, or secret paths.
-    Unsupported capabilities return HTTP 501 or supported false.
+    Disabled capabilities can return supported false. Host actions return 501.
+    Send no request bodies. OPTIONS preflight returns 204 without authentication.
+    Use a trusted TLS proxy for remote access. Only an unprotected loopback
+    listener allows anonymous reads. Query tokens are ignored.
 servers:
   - url: http://127.0.0.1:18420
 paths:
@@ -13,18 +16,32 @@ paths:
     get:
       summary: Liveness
       responses:
-        "200": { description: Service is running }
-        "401": { description: Missing or invalid bearer token }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: Service is running
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
   /v1/meta:
     get:
       summary: API and daemon metadata
       responses:
-        "200": { description: Metadata }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: Metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
   /v1/providers:
     get:
       summary: Provider catalog
       responses:
-        "200": { description: Codex, Claude Code, DeepSeek Harness, WorkBuddy, Antigravity, Grok Bot }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: Codex, Claude Code, DeepSeek Harness, WorkBuddy, Antigravity, Grok Bot
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
   /v1/activities:
     get:
       summary: Current activities
@@ -34,10 +51,14 @@ paths:
           schema: { type: string }
         - in: query
           name: status
-          schema: { type: string, enum: [running, needs_attention, completed, interrupted, unknown] }
+          schema: { type: string, enum: [running, needs_attention, waitingForInput, completed, interrupted, unknown] }
       responses:
+        "401": { $ref: '#/components/responses/Unauthorized' }
         "200":
           description: Activity list. available is false when no local source exists.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
   /v1/activities/{id}:
     get:
       summary: One activity
@@ -47,22 +68,46 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        "200": { description: Activity }
-        "404": { description: Unknown activity }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: Activity
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
+        "404":
+          description: Unknown activity
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Failure' }
   /v1/stream:
     get:
       summary: Server-sent events
       responses:
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "503":
+          description: Stream capacity exhausted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Failure' }
         "200":
+          content:
+            text/event-stream:
+              schema: { type: string }
           description: |
             Events: `activity.changed`, `attention.needed`, `quota.changed`,
-            `grok.changed`, `heartbeat`.
+            `grok.changed`, `heartbeat`. Each data field contains a JSON success
+            envelope with the corresponding snapshot, request list, or heartbeat
+            (at and mode). Reconnect to get the latest snapshot after disconnect.
   /v1/quotas:
     get:
       summary: Quota snapshots
       responses:
+        "401": { $ref: '#/components/responses/Unauthorized' }
         "200":
           description: Missing quota files are unavailable and never replaced with demo values.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
   /v1/history:
     get:
       summary: Local run history
@@ -72,7 +117,7 @@ paths:
           schema: { type: string }
         - in: query
           name: limit
-          schema: { type: integer, maximum: 512 }
+          schema: { type: integer, minimum: 1, maximum: 512, default: 50 }
         - in: query
           name: since
           schema: { type: string, format: date-time }
@@ -80,42 +125,121 @@ paths:
           name: until
           schema: { type: string, format: date-time }
       responses:
-        "200": { description: Bounded LocalRunHistory scan }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: Bounded LocalRunHistory scan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
+        "400":
+          description: Invalid limit or timestamp
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Failure' }
   /v1/grok/board:
     get:
       summary: Grok Bot team board
       responses:
-        "200": { description: active / scheduled / idle bots from pacer-status.json }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: active / scheduled / idle bots from pacer-status.json
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
   /v1/diagnostics/codex:
     get:
       summary: Opt-in Codex retry diagnostics
       responses:
-        "200": { description: Read-only SQLite retry check }
-        "403": { description: Diagnostics disabled }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: Read-only SQLite retry check
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
+        "403":
+          description: Diagnostics disabled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Failure' }
   /v1/config:
     get:
       summary: Redacted configuration
       responses:
-        "200": { description: authToken is always masked }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: authToken is masked or null
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
   /v1/config/reload:
     post:
-      summary: Reload configuration
+      summary: Reload diagnostics and polling interval
       responses:
-        "200": { description: Reloaded }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "200":
+          description: Health after reload or no change if no config file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Success' }
+        "400":
+          description: Invalid configuration or restart required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Failure' }
   /v1/applications/open:
     post:
       summary: Open a host application
       responses:
-        "501": { description: Unsupported in the headless daemon }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "501":
+          description: Unsupported in the headless daemon
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Failure' }
   /v1/notifications:
     post:
       summary: Post a system notification
       responses:
-        "501": { description: Unsupported in the headless daemon }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "501":
+          description: Unsupported in the headless daemon
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Failure' }
 components:
+  responses:
+    Unauthorized:
+      description: Missing or incorrect bearer token
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Failure' }
+  schemas:
+    Success:
+      type: object
+      required: [ok, data]
+      properties:
+        ok: { const: true }
+        data: { type: [object, array] }
+    Failure:
+      type: object
+      required: [ok, error]
+      properties:
+        ok: { const: false }
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
   securitySchemes:
     bearer:
       type: http
       scheme: bearer
+      description: Use Authorization headers for REST and SSE whenever a token is configured.
 security:
   - bearer: []
+  - {}

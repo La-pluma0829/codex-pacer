@@ -1,9 +1,11 @@
 param(
     [string]$Base = "http://127.0.0.1:18420"
 )
+$ErrorActionPreference = "Stop"
 $Headers = @{}
 if ($env:PACER_AUTH_TOKEN) { $Headers["Authorization"] = "Bearer $($env:PACER_AUTH_TOKEN)" }
-Invoke-RestMethod -Uri "$Base/v1/health" -Headers $Headers
-Invoke-RestMethod -Uri "$Base/v1/activities?status=needs_attention" -Headers $Headers
-Invoke-RestMethod -Uri "$Base/v1/grok/board" -Headers $Headers
-Invoke-RestMethod -Uri "$Base/v1/quotas" -Headers $Headers
+foreach ($Endpoint in @("health", "activities?status=needs_attention", "grok/board", "quotas")) {
+    $Response = Invoke-RestMethod -Uri "$Base/v1/$Endpoint" -Headers $Headers -TimeoutSec 5 -MaximumRedirection 0
+    if ($Response.ok -ne $true) { throw "Request failed for $Endpoint" }
+    $Response
+}

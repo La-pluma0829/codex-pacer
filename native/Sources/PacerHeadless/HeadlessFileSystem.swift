@@ -21,15 +21,20 @@ public struct HeadlessFileSystem: PlatformFileSystem, RegularTailReader {
     public func metadata(_ url: URL, followingSymbolicLinks: Bool) -> PlatformFileMetadata? {
         guard url.isFileURL else { return nil }
         #if os(Windows)
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return nil }
-        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        guard let path = url.withUnsafeFileSystemRepresentation({ pointer in
+            pointer.map { String(cString: $0) }
+        }) else { return nil }
+        let flags = GetFileAttributesW(Array(path.utf16) + [0])
+        guard flags != INVALID_FILE_ATTRIBUTES,
+              followingSymbolicLinks || flags & DWORD(FILE_ATTRIBUTE_REPARSE_POINT) == 0 else { return nil }
+        let isDirectory = flags & DWORD(FILE_ATTRIBUTE_DIRECTORY) != 0
+        let attributes = try? FileManager.default.attributesOfItem(atPath: path)
         let size = (attributes?[.size] as? NSNumber)?.uint64Value ?? 0
         let modified = (attributes?[.modificationDate] as? Date) ?? Date.distantPast
         let created = attributes?[.creationDate] as? Date
         let identity = String((attributes?[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0)
         return PlatformFileMetadata(identity: identity, size: size, modified: modified, created: created,
-                                    isRegularFile: !isDirectory.boolValue, isDirectory: isDirectory.boolValue)
+                                    isRegularFile: !isDirectory, isDirectory: isDirectory)
         #else
         var info = stat()
         let result = followingSymbolicLinks ? stat(url.path, &info) : lstat(url.path, &info)
@@ -76,13 +81,28 @@ public struct HeadlessFileSystem: PlatformFileSystem, RegularTailReader {
         return try handle.read(upToCount: maximumBytes) ?? Data()
     }
 
+    private func readRegular(_ url: URL, offset: UInt64, count: Int) throws -> Data {
+        #if os(Windows)
+        return try read(url, offset: offset, maximumBytes: count)
+        #else
+        let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW)
+        guard fd >= 0 else { throw CocoaError(.fileReadUnknown) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadUnknown) }
+        try handle.seek(toOffset: offset)
+        return try handle.read(upToCount: count) ?? Data()
+        #endif
+    }
+
     public func readRegularFile(_ url: URL, maximumBytes: Int) throws -> Data {
         guard let before = metadata(url), before.isRegularFile else { throw CocoaError(.fileReadUnknown) }
         guard maximumBytes >= 0, before.size <= UInt64(maximumBytes), before.size < UInt64(Int.max) else {
             throw CocoaError(.fileReadTooLarge)
         }
-        let data = try read(url, offset: 0, maximumBytes: Int(before.size) + 1)
-        guard data.count == Int(before.size), let after = metadata(url), after == before else {
+        let data = try readRegular(url, offset: 0, count: Int(before.size) + 1)
+        guard data.count == Int(before.size), let after = metadata(url), after == before, after.changeTicks == before.changeTicks else {
             throw CocoaError(.fileReadUnknown)
         }
         return data
@@ -91,25 +111,11 @@ public struct HeadlessFileSystem: PlatformFileSystem, RegularTailReader {
     public func regularTail(_ url: URL, stamp: PlatformFileMetadata, limit: Int) throws -> Data {
         guard stamp.isRegularFile else { throw CocoaError(.fileReadUnknown) }
         let count = Int(min(stamp.size, UInt64(max(0, limit))))
-        let data = try read(url, offset: stamp.size - UInt64(count), maximumBytes: count)
+        let data = try readRegular(url, offset: stamp.size - UInt64(count), count: count)
         guard data.count == count, metadata(url) == stamp else { throw CocoaError(.fileReadUnknown) }
         return data
     }
 
-    public func replace(_ url: URL, with data: Data) -> Bool {
-        let directory = url.deletingLastPathComponent()
-        let temporary = directory.appendingPathComponent("." + url.lastPathComponent + "-" + UUID().uuidString)
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try data.write(to: temporary, options: .atomic)
-            if FileManager.default.fileExists(atPath: url.path) {
-                try FileManager.default.removeItem(at: url)
-            }
-            try FileManager.default.moveItem(at: temporary, to: url)
-            return true
-        } catch {
-            try? FileManager.default.removeItem(at: temporary)
-            return false
-        }
-    }
+    // Monitoring must never persist Core state into the observed tree.
+    public func replace(_ url: URL, with data: Data) -> Bool { false }
 }

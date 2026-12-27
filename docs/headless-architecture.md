@@ -70,19 +70,19 @@ GUI hosts (unchanged)
 - `pacer-server` (`PacerServer` target): CLI, bind/auth policy, HTTP router,
   SSE hub, structured logs, signal shutdown.
 - Linux compile support lives outside Core: a `SQLite3` system-library shim
-  and a `CoreGraphics` geometry shim so the complete Core directory still
+  and a `CryptoKit` adapter backed by Swift Crypto so the complete Core directory still
   compiles. Core sources keep their existing `canImport(CoreGraphics)` guards.
 
 ## Platform differences
 
 | Capability | macOS GUI | Windows GUI | Headless daemon |
 | --- | --- | --- | --- |
-| Local file observation | kqueue / vnode | directory watches | poll + optional inotify/kqueue |
+| Local file observation | kqueue / vnode | directory watches | polling |
 | Open conversation / app | AppKit / Win32 | Win32 | `supported: false` / HTTP 501 |
 | System notifications | UserNotifications | Windows toasts | `supported: false` / HTTP 501 |
 | Keychain / DPAPI credentials | Mac Keychain | Windows store | not read; quota that needs them is unavailable |
-| Codex connection diagnostics | opt-in SQLite + credential-free HTTPS | not in this fork's Mac probes | opt-in SQLite retry check; FlClash node check is macOS-only and returns `supported: false` elsewhere |
-| Grok Bot | macOS module | not registered | board + daemon-log metadata from the resolved home on every OS that can read the files |
+| Codex connection diagnostics | opt-in SQLite + credential-free HTTPS | not in this fork's Mac probes | opt-in SQLite retry check; the macOS FlClash node check is absent |
+| Grok Bot | macOS module | monitor disabled | board + daemon-log metadata from the resolved home on every OS that can read the files |
 | Live Codex / Claude quota | app-server child / signed-in client | same via engine | unavailable unless a previously saved snapshot exists; never invented |
 
 A Linux server process can only see files that exist on **that** machine, or on
@@ -94,8 +94,8 @@ on a remote host does **not** read a laptop's `~/.codex` or `~/.grokbot`.
 Two honest topologies:
 
 1. **Local collector, remote consumer.** Run `pacer-server` on the machine that
-   owns the agent homes. Other software calls `http://127.0.0.1:18420` or, with
-   a bearer token, a non-loopback bind.
+   owns the agent homes. Other software calls `http://127.0.0.1:18420` locally. Remote clients must use
+   [trusted TLS and authentication](server-api.md#authentication-and-remote-clients).
 2. **Mounted or synchronized homes.** Copy or mount the agent data directories
    onto the server, then point `--data-dir` / provider homes at those copies.
    Freshness is the sync delay. The daemon still never writes into those trees.
@@ -104,28 +104,22 @@ A future reporter can POST redacted snapshots from a local agent to a central
 store. That reporter is not part of this change. Until it exists, a central
 server without the files must return unavailable, not demo data.
 
-## Risks
+## Compatibility and limitations
 
-- Full Core compilation on Linux needs SQLite3 and CoreGraphics shims. Island
-  geometry types are unused by the daemon but must still type-check.
-- `GrokHarness` board decoding currently sits inside `#if os(macOS)`. The
-  decoder is lifted so every headless platform reuses it; the Mac GUI monitor
-  stays macOS-only.
-- Live quota and Keychain-backed Claude usage cannot be collected by a
-  credential-free observer. Those fields stay `available: false`.
-- History scans are capped. A truncated scan sets `partial: true`.
-- Binding `0.0.0.0` without a token is refused with a non-zero exit.
-- Real mode never substitutes `--demo` fixtures when a home or log is missing.
-- The existing platform contract already rejects `#if os(macOS)` in
-  `GrokHarness.swift` on this baseline. Headless work does not add new Core
-  platform branches beyond lifting the board decoder out of that guard.
-- Windows and macOS CI must compile `pacer-server` on those runners. This
-  Linux environment can only prove the Linux binary locally.
+The Core wire catalog includes Grok on both desktop hosts. The existing
+`LocalHarnessMonitors` platform filter enables its desktop monitor only
+on macOS. The headless host reads the portable board decoder independently.
+Windows desktop source snapshots omit the server directories, so the root
+manifest adds the server targets only when those sources are present.
+
+Live account quotas that require signed-in helpers or Keychain access
+are unavailable to a credential-free observer. History scans are bounded.
+A truncated scan sets `partial: true`. Missing files never enable fixtures.
 
 ## Privacy
 
-API bodies, SSE events, and logs may include provider IDs, activity IDs,
-phases, bounded titles already shown by the GUI, model names, token counts,
-and quota percentages. They must not include API keys, cookies, account
-emails, prompts, replies, tool arguments, or filesystem paths to credential
-stores. Config reads redact `authToken`.
+Project API and SSE snapshots onto metadata fields before encoding. Keep
+free text out of live output, including activity and history titles, Grok task
+descriptions and provider-supplied labels. Logs omit request paths and
+authentication headers. The listener and token are fixed at startup.
+See [server operation](server-api.md) for reload, transport and stream limits.

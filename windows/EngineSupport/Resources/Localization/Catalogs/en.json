@@ -2,7 +2,7 @@
   "language": "en",
   "schemaVersion": 1,
   "sources": {
-    "native/Sources/PacerCore/Resources/en.lproj/Localizable.strings": "b961ed0eb5db1ec884910fd76bca21fa7d58deea4b52fd176e0cfa8fd22045a7",
+    "native/Sources/PacerCore/Resources/en.lproj/Localizable.strings": "e9c9f249519769ebb90610a721e4ef48c82f4a1ce4e6c712186df263dfa0cd1f",
     "windows/EngineSupport/Resources/Localization/en.json": "9c5c3afa9978273c9160fabc0506c301ea0cb77b9090d382d0ec78e963927bff"
   },
   "strings": {
@@ -168,8 +168,12 @@
     "board.active": "Active",
     "board.empty": "No team data. Check pacer-status.json in the Grok Bot folder.",
     "board.idle": "Idle",
-    "board.note": "The team reports its own status in pacer-status.json. Checked every 5 seconds while open. Check the timestamp before relying on a status.",
+    "board.island": "Grok Bot \u00b7 Active",
+    "board.noneActive": "No bots are currently in use.",
+    "board.note": "The team reports its own status in pacer-status.json. Checked every 5 seconds while the module is enabled. Check the timestamp before relying on a status.",
     "board.scheduled": "Scheduled",
+    "board.separator": ", ",
+    "board.summary": "Bots in use (%ld): %@",
     "board.title": "Grok Bot \u00b7 Team and current tasks",
     "board.unknown": "Unknown",
     "build.development": "Development",

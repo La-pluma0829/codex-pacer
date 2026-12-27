@@ -13,7 +13,11 @@ enum HeadlessDiagnostics {
         let url = home.appendingPathComponent("logs_2.sqlite")
         var database: OpaquePointer?
         let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX
-        guard sqlite3_open_v2(url.path, &database, flags, nil) == SQLITE_OK else { return [] }
+        guard !threadIDs.isEmpty else { return [] }
+        guard sqlite3_open_v2(url.path, &database, flags, nil) == SQLITE_OK else {
+            if let database { sqlite3_close(database) }
+            return []
+        }
         defer { sqlite3_close(database) }
         let query = """
             SELECT ts, ts_nanos,
@@ -37,6 +41,7 @@ enum HeadlessDiagnostics {
             let since = now.addingTimeInterval(-30)
             sqlite3_reset(statement)
             threadID.withCString { thread in
+                defer { sqlite3_reset(statement); sqlite3_clear_bindings(statement) }
                 sqlite3_bind_text(statement, 1, thread, -1, nil)
                 sqlite3_bind_int64(statement, 2, Int64(since.timeIntervalSince1970))
                 sqlite3_bind_int64(statement, 3, Int64(now.timeIntervalSince1970))

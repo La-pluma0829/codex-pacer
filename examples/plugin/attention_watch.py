@@ -9,11 +9,19 @@ if args:
     base = args[0]
 token = os.environ.get("PACER_AUTH_TOKEN")
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+client = urllib.request.build_opener(NoRedirect)
+
+
 def get(path):
     req = urllib.request.Request(base + path)
     if token:
         req.add_header("Authorization", "Bearer " + token)
-    with urllib.request.urlopen(req, timeout=5) as response:
+    with client.open(req, timeout=5) as response:
         return json.load(response)
 
 def tick():

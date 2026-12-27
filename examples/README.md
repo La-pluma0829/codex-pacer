@@ -1,31 +1,33 @@
 # Headless server examples
 
-Start the daemon on the default loopback port:
+Start an isolated demo on loopback from the repository root.
 
 ```bash
 swift build --product pacer-server
-.build/debug/pacer-server --host 127.0.0.1 --port 18420 --demo
+"$(swift build --show-bin-path)/pacer-server" --demo
 ```
 
-On Linux the debug binary is under `.build/out/Products/Debug-linux-x86_64/pacer-server`.
-
-Change the port or enable a token:
+Clients default to `http://127.0.0.1:18420` and read `PACER_AUTH_TOKEN`
+from their environment. Set that variable in both server and client sessions
+to require authentication. Use a separate token for testing. Never include
+tokens in URLs. Use a trusted HTTPS endpoint for remote access as described
+in the [deployment guide](../docs/server-api.md#authentication-and-remote-clients).
 
 ```bash
-PACER_PORT=19000 PACER_AUTH_TOKEN=replace-me \
-  pacer-server --config config.example.json --port 19000 --auth-token replace-me
+bash examples/curl/demo.sh
+python3 examples/python/client.py
+node examples/node/client.mjs
+python3 examples/plugin/attention_watch.py --once
 ```
 
-`--demo` serves labeled sample tasks and quotas from `DemoScenario`. It never reads real homes.
+Use Node.js 18 or newer. Omit `--once` for continuous polling. Each client
+accepts the base URL as its first argument. In PowerShell run
 
-`--sample` writes a sanitized Codex/Grok home and runs the original Core parsers. Use that mode to watch SSE events after editing the sample files.
+```powershell
+./examples/powershell/client.ps1 -Base http://127.0.0.1:18420
+```
 
-Live mode never substitutes demo data. Missing homes return `available: false`.
-
-Clients:
-
-- `examples/curl/demo.sh`
-- `examples/python/client.py`
-- `examples/node/client.mjs`
-- `examples/powershell/client.ps1`
-- `examples/plugin/attention_watch.py`
+`--demo` uses synthetic tasks and quotas. `--sample` creates an isolated
+fixture directory under `--data-dir` or the temporary directory, runs Core
+parsers and removes the fixtures on graceful shutdown. Live mode reads
+local sources and reports missing data as `available: false`.

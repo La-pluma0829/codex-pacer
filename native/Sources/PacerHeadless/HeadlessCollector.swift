@@ -4,18 +4,19 @@ import PacerCore
 actor HeadlessCollector {
     private let files = HeadlessFileSystem()
     private let events = HeadlessFileEvents()
-    private let codexReader = LocalActivityReader()
+    private let codexReader = LocalActivityReader(fileMetadata: { url in
+        guard let stamp = HeadlessFileSystem().metadata(url), stamp.isRegularFile else { return nil }
+        return stamp
+    })
     private var application = ActivityApplicationState()
     private var claude: ClaudeActivityMonitor?
     private var deepseek: DeepSeekActivityMonitor?
     private var workbuddy: (any LocalHarnessMonitor)?
     private var antigravity: (any LocalHarnessMonitor)?
-    private var started = false
 
     func start(homes: HeadlessHomes, providers: Set<String>) async {
-        guard !started else { return }
-        started = true
-        if providers.contains("claude"), files.metadata(homes.claude)?.isDirectory == true {
+        // A provider home may appear after the daemon starts.
+        if claude == nil, providers.contains("claude"), files.metadata(homes.claude)?.isDirectory == true {
             let monitor = ClaudeActivityMonitor(
                 sshExecutable: URL(fileURLWithPath: "/usr/bin/ssh"),
                 processes: HeadlessNullLauncher(),
@@ -30,7 +31,7 @@ actor HeadlessCollector {
                 await self?.storeClaude(rows, requests: requests)
             }
         }
-        if providers.contains("deepseek"), files.metadata(homes.deepseek)?.isDirectory == true {
+        if deepseek == nil, providers.contains("deepseek"), files.metadata(homes.deepseek)?.isDirectory == true {
             let monitor = DeepSeekActivityMonitor(files: files, fileEvents: events, liveSessions: { _ in [] })
             deepseek = monitor
             await monitor.start(home: homes.deepseek, refreshPolicy: .expanded) { [weak self] rows, _, requests, _, _ in
@@ -38,14 +39,14 @@ actor HeadlessCollector {
             }
         }
         let io = LocalHarnessIO(files: files, events: events, now: { Date() })
-        if providers.contains("workbuddy"), files.metadata(homes.workbuddy)?.isDirectory == true,
+        if workbuddy == nil, providers.contains("workbuddy"), files.metadata(homes.workbuddy)?.isDirectory == true,
            let monitor = CoreHarnessBridge.monitor(id: "workbuddy", io: io) {
             workbuddy = monitor
             await monitor.start(home: homes.workbuddy, policy: .expanded) { [weak self] snapshot in
                 await self?.storeHarness(.workbuddy, snapshot)
             }
         }
-        if providers.contains("antigravity"), files.metadata(homes.antigravity)?.isDirectory == true,
+        if antigravity == nil, providers.contains("antigravity"), files.metadata(homes.antigravity)?.isDirectory == true,
            let monitor = CoreHarnessBridge.monitor(id: "antigravity", io: io) {
             antigravity = monitor
             await monitor.start(home: homes.antigravity, policy: .expanded) { [weak self] snapshot in
@@ -59,6 +60,12 @@ actor HeadlessCollector {
         await deepseek?.shutdown()
         await workbuddy?.stop()
         await antigravity?.stop()
+        claude = nil
+        deepseek = nil
+        workbuddy = nil
+        antigravity = nil
+        await codexReader.reset()
+        application = ActivityApplicationState()
     }
 
     func refresh(homes: HeadlessHomes, providers: Set<String>, demo: Bool, now: Date) async -> HeadlessObservation {
@@ -71,6 +78,10 @@ actor HeadlessCollector {
             application.localActivities = result.activities
             application.codexLogRequests = result.requests
             application.excludedCodexActivityIDs = result.excludedIDs
+        } else {
+            application.localActivities = []
+            application.codexLogRequests = []
+            application.excludedCodexActivityIDs = []
         }
         await claude?.refresh()
         await deepseek?.refresh()
@@ -95,7 +106,7 @@ actor HeadlessCollector {
     }
 }
 
-struct HeadlessHomes {
+struct HeadlessHomes: Sendable {
     var root: URL
     var userHome: URL
     var codex: URL
@@ -131,19 +142,18 @@ struct HeadlessHomes {
     }
 }
 
-struct HeadlessObservation {
+struct HeadlessObservation: Sendable {
     var activities: ActivitiesDTO
     var quotas: QuotasDTO
     var grok: GrokBoardDTO
     var providers: [ProviderDTO]
-    var fingerprint: String
 
     static func demo(now: Date, providers: Set<String>) -> HeadlessObservation {
         let tasks = DemoScenario.tasks(stage: .tool, at: now) + [DemoScenario.claudeTask(stage: .thinking, at: now)]
         let activities = tasks.filter { providers.contains($0.provider.rawValue) }.map {
             HeadlessJSON.activity($0, requests: [])
         }
-        let quotas = providers.compactMap { id -> QuotaDTO? in
+        let quotas = providers.sorted().compactMap { id -> QuotaDTO? in
             guard ["codex", "claude"].contains(id), let provider = AgentProvider(rawValue: id) else { return nil }
             let snapshot = DemoScenario.quota(provider, at: now).last
             return QuotaDTO(provider: id, available: snapshot != nil, supported: true, reason: nil,
@@ -158,13 +168,13 @@ struct HeadlessObservation {
                                 bots: providers.contains("grok") ? [GrokBotDTO(id: "beacon", name: "Beacon", role: "Review",
                                                                               status: "active", currentTask: "Demo review",
                                                                               updatedAt: HeadlessJSON.stamp(now))] : [],
-                                latestOperation: ["kind": "local_tool", "outcome": "ok"])
+                                latestOperation: providers.contains("grok") ? ["kind": "local_tool", "outcome": "ok"] : nil)
         return HeadlessObservation(
-            activities: ActivitiesDTO(available: true, reason: nil, activities: activities, requests: []),
-            quotas: QuotasDTO(available: true, reason: nil, quotas: quotas),
+            activities: ActivitiesDTO(available: !activities.isEmpty, reason: activities.isEmpty ? "source_unavailable" : nil,
+                                      activities: activities, requests: []),
+            quotas: QuotasDTO(available: !quotas.isEmpty, reason: quotas.isEmpty ? "quota_unavailable" : nil, quotas: quotas),
             grok: grok,
-            providers: providerList(providers: providers, homes: nil, files: HeadlessFileSystem(), demo: true),
-            fingerprint: "demo:\(activities.map(\.id).joined(separator: ",")):\(Int(now.timeIntervalSince1970 / 30))"
+            providers: providerList(providers: providers, homes: nil, files: HeadlessFileSystem(), demo: true)
         )
     }
 
@@ -175,12 +185,12 @@ struct HeadlessObservation {
             .filter { providers.contains($0.provider.rawValue) }
             .map { HeadlessJSON.activity($0, requests: requests) }
         let attention = requests.filter { providers.contains($0.provider.rawValue) }.map {
-            AttentionDTO(id: $0.id, provider: $0.provider.rawValue,
-                         activityId: $0.provider.activityID(sessionID: $0.threadID, sourceHostID: $0.sourceHostID),
+            AttentionDTO(id: CompletionDismissalStore.digest(["attention", $0.id]), provider: $0.provider.rawValue,
+                         activityId: HeadlessRedaction.activityID($0.provider.activityID(sessionID: $0.threadID, sourceHostID: $0.sourceHostID)),
                          kind: $0.kind.rawValue, detectedAt: HeadlessJSON.stamp($0.detectedAt) ?? "")
         }
-        let anyHome = [homes.codex, homes.claude, homes.deepseek, homes.workbuddy, homes.antigravity, homes.grok]
-            .contains { files.metadata($0)?.isDirectory == true }
+        let catalog = providerList(providers: providers, homes: homes, files: files, demo: false)
+        let anyHome = catalog.contains { $0.available && $0.capabilities["activities"] == true }
         let activitiesDTO = ActivitiesDTO(
             available: anyHome,
             reason: anyHome ? nil : "source_unavailable",
@@ -189,38 +199,44 @@ struct HeadlessObservation {
         )
         let quotas = loadQuotas(homes: homes, files: files, providers: providers)
         let grok = loadGrok(homes: homes, files: files, enabled: providers.contains("grok"), now: now)
-        let fingerprint = [
-            activities.map { "\($0.id):\($0.phase):\($0.status)" }.joined(separator: ","),
-            attention.map(\.id).joined(separator: ","),
-            quotas.quotas.map { "\($0.provider):\($0.available):\($0.windows.first?.remainingPercent ?? -1)" }.joined(separator: ","),
-            grok.bots.map { "\($0.id):\($0.status)" }.joined(separator: ",")
-        ].joined(separator: "|")
         return HeadlessObservation(
             activities: activitiesDTO,
             quotas: quotas,
             grok: grok,
-            providers: providerList(providers: providers, homes: homes, files: files, demo: false),
-            fingerprint: fingerprint
+            providers: catalog
         )
     }
 
     static func loadQuotas(homes: HeadlessHomes, files: HeadlessFileSystem, providers: Set<String>) -> QuotasDTO {
+        let formatter = ISO8601DateFormatter()
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        func timestamp(_ value: Any?) -> String? {
+            guard let text = value as? String, text.utf8.count <= 64,
+                  let date = formatter.date(from: text) ?? fractional.date(from: text) else { return nil }
+            return formatter.string(from: date)
+        }
         var rows: [QuotaDTO] = []
         var any = false
         for id in ["codex", "claude", "deepseek", "workbuddy", "antigravity"] where providers.contains(id) {
             let file = homes.quota.appendingPathComponent("\(id).json")
             if let data = try? files.readRegularFile(file, maximumBytes: 256 << 10),
-               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let values = (object["windows"] as? [[String: Any]]) ?? (object["buckets"] as? [[String: Any]])?.flatMap({
+                   $0["windows"] as? [[String: Any]] ?? []
+               }) {
                 any = true
-                let windows = (object["windows"] as? [[String: Any]] ?? []).map { window in
-                    QuotaWindowDTO(id: window["id"] as? String ?? "window",
-                                   usedPercent: window["usedPercent"] as? Double,
-                                   remainingPercent: (window["usedPercent"] as? Double).map { 100 - $0 },
-                                   durationMinutes: window["durationMinutes"] as? Int,
-                                   resetsAt: window["resetsAt"] as? String)
+                let windows = values.enumerated().map { index, window in
+                    let label = window["id"] as? String ?? ""
+                    let known = ["week", "day", "month", "fiveHours", "primary", "secondary"]
+                    let used = (window["usedPercent"] as? Double).flatMap { (0...100).contains($0) ? $0 : nil }
+                    return QuotaWindowDTO(id: known.contains(label) ? label : "window-\(index)",
+                                          usedPercent: used, remainingPercent: used.map { 100 - $0 },
+                                          durationMinutes: window["durationMinutes"] as? Int,
+                                          resetsAt: timestamp(window["resetsAt"]))
                 }
                 rows.append(QuotaDTO(provider: id, available: true, supported: true, reason: nil,
-                                     capturedAt: object["capturedAt"] as? String, windows: windows))
+                                     capturedAt: timestamp(object["capturedAt"]), windows: windows))
             } else {
                 rows.append(QuotaDTO(provider: id, available: false, supported: true,
                                      reason: "quota_unavailable", capturedAt: nil, windows: []))
@@ -250,9 +266,8 @@ struct HeadlessObservation {
             available: true, supported: true, reason: nil,
             updatedAt: HeadlessJSON.stamp(board.updated), partial: board.partial,
             bots: board.sortedBots.map {
-                GrokBotDTO(id: $0.id, name: HeadlessRedaction.redact(text: $0.name),
-                           role: HeadlessRedaction.redact(text: $0.role), status: $0.status,
-                           currentTask: HeadlessRedaction.redact(text: $0.task),
+                GrokBotDTO(id: CompletionDismissalStore.digest(["bot", $0.id]), name: "Bot",
+                           role: "", status: $0.status, currentTask: "",
                            updatedAt: HeadlessJSON.stamp($0.updated))
             },
             latestOperation: operation

@@ -14,10 +14,7 @@ let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", pro
     .library(name: "PacerCore", targets: ["PacerCore"]),
     .executable(name: "PacerEngine", targets: ["PacerEngine"]),
     .executable(name: "PacerInstallerHooks", targets: ["PacerInstallerHooks"]),
-    .library(name: "PacerWindowsBridge", type: .dynamic, targets: ["PacerWindowsBridge"]),
-    .library(name: "PacerHeadless", targets: ["PacerHeadless"]),
-    .executable(name: "pacer-server", targets: ["PacerServer"]),
-    .executable(name: "pacer-server-check", targets: ["PacerServerCheck"])
+    .library(name: "PacerWindowsBridge", type: .dynamic, targets: ["PacerWindowsBridge"])
 ], dependencies: [.package(url: "https://github.com/swiftlang/swift-subprocess", exact: "1.0.2"),
     .package(url: "https://github.com/apple/swift-system", exact: "1.8.1")], targets: [
     zstd, gzip,
@@ -38,20 +35,12 @@ let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", pro
         resources: [.process("Resources")],
         linkerSettings: [.linkedLibrary("advapi32")]),
     .executableTarget(name: "PacerInstallerHooks", dependencies: ["WindowsInstallerSupport"], path: "windows/InstallerHooks"),
-    .target(name: "PacerHeadless", dependencies: ["PacerCore", "SQLite3"], path: "native/Sources/PacerHeadless"),
-    .executableTarget(name: "PacerServer", dependencies: ["PacerHeadless"], path: "native/Sources/PacerServer",
-        linkerSettings: [.linkedLibrary("ws2_32")]),
-    .executableTarget(name: "PacerServerCheck", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Sources/PacerServerCheck"),
     .testTarget(name: "PacerCoreTests", dependencies: ["PacerCore", "PacerEngineSupport", "SQLite3"], path: "native/Tests/PacerCoreTests", resources: [.copy("CodexHookFixtures")]),
-    .testTarget(name: "PacerEngineTests", dependencies: ["PacerCore", "PacerEngineSupport", "WindowsInstallerSupport"], path: "windows/Tests/EngineTests"),
-    .testTarget(name: "PacerServerTests", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Tests/PacerServerTests")
+    .testTarget(name: "PacerEngineTests", dependencies: ["PacerCore", "PacerEngineSupport", "WindowsInstallerSupport"], path: "windows/Tests/EngineTests")
 ])
 #elseif os(Linux)
 let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", products: [
-    .library(name: "PacerCore", targets: ["PacerCore"]),
-    .library(name: "PacerHeadless", targets: ["PacerHeadless"]),
-    .executable(name: "pacer-server", targets: ["PacerServer"]),
-    .executable(name: "pacer-server-check", targets: ["PacerServerCheck"])
+    .library(name: "PacerCore", targets: ["PacerCore"])
 ], dependencies: [
     .package(url: "https://github.com/apple/swift-crypto.git", exact: "4.2.0")
 ], targets: [
@@ -59,31 +48,41 @@ let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", pro
     .systemLibrary(name: "SQLite3", path: "native/Linux/SQLite3"),
     .target(name: "CryptoKit", dependencies: [.product(name: "Crypto", package: "swift-crypto")], path: "native/Linux/CryptoKit"),
     .target(name: "PacerCore", dependencies: ["CZstd", "CGzip", "SQLite3", "CryptoKit"],
-        path: "native/Sources/PacerCore", resources: [.process("Resources")], linkerSettings: [.linkedLibrary("sqlite3")]),
-    .target(name: "PacerHeadless", dependencies: ["PacerCore", "SQLite3"], path: "native/Sources/PacerHeadless"),
-    .executableTarget(name: "PacerServer", dependencies: ["PacerHeadless"], path: "native/Sources/PacerServer"),
-    .executableTarget(name: "PacerServerCheck", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Sources/PacerServerCheck"),
-    .target(name: "PacerTestSupport", path: "native/Tests/PacerTestSupport"),
-    .testTarget(name: "PacerServerTests", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Tests/PacerServerTests")
+        path: "native/Sources/PacerCore", resources: [.process("Resources")], linkerSettings: [.linkedLibrary("sqlite3")])
 ])
 #else
 // The shipping executable and its pinned dependencies remain in native/Package.swift.
 let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", platforms: [.macOS(.v14)],
     products: [.library(name: "PacerCore", targets: ["PacerCore"]),
-               .library(name: "PacerMacSupport", targets: ["PacerMacSupport"]),
-               .library(name: "PacerHeadless", targets: ["PacerHeadless"]),
-               .executable(name: "pacer-server", targets: ["PacerServer"]),
-               .executable(name: "pacer-server-check", targets: ["PacerServerCheck"])], targets: [
+               .library(name: "PacerMacSupport", targets: ["PacerMacSupport"])], targets: [
         zstd, gzip,
         .target(name: "PacerCore", dependencies: ["CZstd", "CGzip"], path: "native/Sources/PacerCore",
             resources: [.process("Resources")], linkerSettings: [.linkedLibrary("sqlite3")]),
         .target(name: "PacerMacSupport", dependencies: ["PacerCore"], path: "native/Sources/PacerMacSupport"),
-        .target(name: "PacerHeadless", dependencies: ["PacerCore"], path: "native/Sources/PacerHeadless"),
-        .executableTarget(name: "PacerServer", dependencies: ["PacerHeadless"], path: "native/Sources/PacerServer"),
-        .executableTarget(name: "PacerServerCheck", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Sources/PacerServerCheck"),
         .target(name: "PacerTestSupport", path: "native/Tests/PacerTestSupport"),
         .testTarget(name: "PacerCoreTests", dependencies: ["PacerCore", "PacerMacSupport", "PacerTestSupport"], path: "native/Tests/PacerCoreTests", resources: [.copy("CodexHookFixtures")]),
-        .testTarget(name: "PacerMacSupportTests", dependencies: ["PacerCore", "PacerMacSupport", "PacerTestSupport"], path: "native/Tests/PacerMacSupportTests"),
-        .testTarget(name: "PacerServerTests", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Tests/PacerServerTests")
+        .testTarget(name: "PacerMacSupportTests", dependencies: ["PacerCore", "PacerMacSupport", "PacerTestSupport"], path: "native/Tests/PacerMacSupportTests")
     ])
 #endif
+
+// Windows engine snapshots intentionally contain only the desktop sources.
+if FileManager.default.fileExists(atPath: root.appendingPathComponent("native/Sources/PacerServer").path) {
+    #if os(macOS)
+    let headlessDependencies: [Target.Dependency] = ["PacerCore"]
+    #else
+    let headlessDependencies: [Target.Dependency] = ["PacerCore", "SQLite3"]
+    #endif
+    package.products += [
+        .library(name: "PacerHeadless", targets: ["PacerHeadless"]),
+        .executable(name: "pacer-server", targets: ["PacerServer"]),
+        .executable(name: "pacer-server-check", targets: ["PacerServerCheck"])
+    ]
+    package.targets += [
+        .target(name: "CPacerSockets", path: "native/Sources/CPacerSockets",
+                linkerSettings: [.linkedLibrary("ws2_32", .when(platforms: [.windows]))]),
+        .target(name: "PacerHeadless", dependencies: headlessDependencies, path: "native/Sources/PacerHeadless"),
+        .executableTarget(name: "PacerServer", dependencies: ["PacerHeadless", "CPacerSockets"], path: "native/Sources/PacerServer"),
+        .executableTarget(name: "PacerServerCheck", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Sources/PacerServerCheck"),
+        .testTarget(name: "PacerServerTests", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Tests/PacerServerTests")
+    ]
+}

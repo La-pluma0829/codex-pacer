@@ -175,20 +175,20 @@ public enum HeadlessJSON {
         let needs = value.phase == .waitingForInput || value.waitingForApproval ||
             requests.contains { $0.provider == value.provider && $0.threadID == value.threadID }
         return ActivityDTO(
-            id: value.id,
+            id: HeadlessRedaction.activityID(value.id),
             provider: value.provider.rawValue,
-            title: HeadlessRedaction.redact(text: value.title ?? value.observedSessionLabel ?? ""),
+            title: nil,
             phase: value.phase.rawValue,
             stage: value.stage.rawValue,
             status: status(for: value, needsAttention: needs),
             waitingForApproval: value.waitingForApproval,
             needsAttention: needs,
-            model: value.modelName,
-            effort: value.reasoningEffort,
+            model: nil,
+            effort: nil,
             progress: value.currentProgress.map { Double($0.percent) },
             turnStartedAt: stamp(value.turnStartedAt),
             lastObserved: stamp(value.lastObserved),
-            source: value.sourceHost ?? "local"
+            source: value.sourceHost == nil ? "local" : "remote"
         )
     }
 
