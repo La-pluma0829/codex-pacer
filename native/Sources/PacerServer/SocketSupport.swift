@@ -31,10 +31,14 @@ enum SocketSupport {
     static func listen(host: String, port: Int) throws -> Int32 {
         startup()
         #if os(Windows)
-        let fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
+        let fd = socket(Int32(AF_INET), Int32(SOCK_STREAM), Int32(IPPROTO_TCP.rawValue))
         guard fd != INVALID_SOCKET else { throw ServerError.bindFailed }
         var reuse: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, Int32(MemoryLayout<Int32>.size))
+        withUnsafePointer(to: &reuse) { pointer in
+            pointer.withMemoryRebound(to: CChar.self, capacity: MemoryLayout<Int32>.size) { value in
+                _ = setsockopt(fd, Int32(SOL_SOCKET), Int32(SO_REUSEADDR), value, Int32(MemoryLayout<Int32>.size))
+            }
+        }
         var addr = sockaddr_in()
         addr.sin_family = ADDRESS_FAMILY(AF_INET)
         addr.sin_port = UInt16(port).bigEndian
@@ -42,7 +46,7 @@ enum SocketSupport {
         if host == "0.0.0.0" {
             addr.sin_addr.S_un.S_addr = 0
         } else {
-            inet_pton(AF_INET, host, &addr.sin_addr)
+            _ = host.withCString { inet_pton(Int32(AF_INET), $0, &addr.sin_addr) }
         }
         let bindResult = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {

@@ -103,10 +103,9 @@ public struct HeadlessFileSystem: PlatformFileSystem, RegularTailReader {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: temporary, options: .atomic)
             if FileManager.default.fileExists(atPath: url.path) {
-                _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
-            } else {
-                try FileManager.default.moveItem(at: temporary, to: url)
+                try FileManager.default.removeItem(at: url)
             }
+            try FileManager.default.moveItem(at: temporary, to: url)
             return true
         } catch {
             try? FileManager.default.removeItem(at: temporary)
