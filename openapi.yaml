@@ -1,0 +1,119 @@
+openapi: 3.1.0
+info:
+  title: Pacer Headless Monitoring API
+  version: 1.0.0
+  description: |
+    Passive read-only HTTP/1.1 API for Codex Pacer. The daemon never starts or
+    answers tasks and never returns prompts, replies, credentials, or secret paths.
+    Unsupported capabilities return HTTP 501 or `supported: false`.
+servers:
+  - url: http://127.0.0.1:18420
+paths:
+  /v1/health:
+    get:
+      summary: Liveness
+      responses:
+        "200": { description: Service is running }
+        "401": { description: Missing or invalid bearer token }
+  /v1/meta:
+    get:
+      summary: API and daemon metadata
+      responses:
+        "200": { description: Metadata }
+  /v1/providers:
+    get:
+      summary: Provider catalog
+      responses:
+        "200": { description: Codex, Claude Code, DeepSeek Harness, WorkBuddy, Antigravity, Grok Bot }
+  /v1/activities:
+    get:
+      summary: Current activities
+      parameters:
+        - in: query
+          name: provider
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, enum: [running, needs_attention, completed, interrupted, unknown] }
+      responses:
+        "200": { description: Activity list. `available` is false when no local source exists. }
+  /v1/activities/{id}:
+    get:
+      summary: One activity
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Activity }
+        "404": { description: Unknown activity }
+  /v1/stream:
+    get:
+      summary: Server-sent events
+      responses:
+        "200":
+          description: |
+            Events: `activity.changed`, `attention.needed`, `quota.changed`,
+            `grok.changed`, `heartbeat`.
+  /v1/quotas:
+    get:
+      summary: Quota snapshots
+      responses:
+        "200": { description: Missing quota files are `available: false`, never demo values. }
+  /v1/history:
+    get:
+      summary: Local run history
+      parameters:
+        - in: query
+          name: provider
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, maximum: 512 }
+        - in: query
+          name: since
+          schema: { type: string, format: date-time }
+        - in: query
+          name: until
+          schema: { type: string, format: date-time }
+      responses:
+        "200": { description: Bounded LocalRunHistory scan }
+  /v1/grok/board:
+    get:
+      summary: Grok Bot team board
+      responses:
+        "200": { description: active / scheduled / idle bots from pacer-status.json }
+  /v1/diagnostics/codex:
+    get:
+      summary: Opt-in Codex retry diagnostics
+      responses:
+        "200": { description: Read-only SQLite retry check }
+        "403": { description: Diagnostics disabled }
+  /v1/config:
+    get:
+      summary: Redacted configuration
+      responses:
+        "200": { description: authToken is always masked }
+  /v1/config/reload:
+    post:
+      summary: Reload configuration
+      responses:
+        "200": { description: Reloaded }
+  /v1/applications/open:
+    post:
+      summary: Open a host application
+      responses:
+        "501": { description: Unsupported in the headless daemon }
+  /v1/notifications:
+    post:
+      summary: Post a system notification
+      responses:
+        "501": { description: Unsupported in the headless daemon }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+security:
+  - bearer: []

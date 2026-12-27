@@ -180,6 +180,8 @@ On first launch, a short guide helps you pick a layout and the agents to follow.
 
 To build from source or send a pull request, start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
+A headless daemon can expose the same local observations over HTTP. See [docs/server-api.md](docs/server-api.md).
+
 <div align="center">
 <br>
 

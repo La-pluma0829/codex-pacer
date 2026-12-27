@@ -13,8 +13,8 @@ package protocol RegularTailReader: Sendable {
     func regularTail(_ url: URL, stamp: PlatformFileMetadata, limit: Int) throws -> Data
 }
 
-#if os(macOS)
-enum GrokHarness {
+package enum GrokHarness {
+    #if os(macOS)
     static let definition = LocalHarnessDefinition(
         descriptor: .init(id: .grok, name: "Grok Bot", symbol: "g.circle",
             brand: .init(dark: .init(0xDBE4EE), light: .init(0x39424E), accentLift: 0.81, accentLuminance: 0.24),
@@ -22,6 +22,7 @@ enum GrokHarness {
         platforms: [.macOS], home: ".grokbot", dataFile: "local-exec-daemon.log", windowsExecutables: [],
         macApplicationNames: ["Grok Bot"], macBundleIdentifiers: ["com.anysphere.sand"], macTeamIdentifier: "DCNK4UB866",
         makeMonitor: { GrokMonitor(io: $0) })
+    #endif
 
     private struct Span: Decodable {
         let event: String
@@ -31,7 +32,7 @@ enum GrokHarness {
         let durationMs: Int64
     }
 
-    static func latest(in bytes: Data, truncated: Bool, now: Date) -> LocalOperation? {
+    package static func latest(in bytes: Data, truncated: Bool, now: Date) -> LocalOperation? {
         // Ignore partial records on either edge, including a write in flight.
         guard let last = bytes.lastIndex(of: 10) else { return nil }
         let lines = bytes[..<last].split(separator: 10, omittingEmptySubsequences: false)
@@ -49,6 +50,7 @@ enum GrokHarness {
     }
 }
 
+#if os(macOS)
 actor GrokMonitor: LocalHarnessMonitor {
     private let io: LocalHarnessIO
     private var watcher: ActivityLogWatcher?
@@ -109,6 +111,7 @@ actor GrokMonitor: LocalHarnessMonitor {
         publish = nil
     }
 }
+#endif
 
 package struct GrokBoard: Sendable, Equatable {
     package struct Bot: Identifiable, Sendable, Equatable {
@@ -154,7 +157,7 @@ package struct GrokBoard: Sendable, Equatable {
 }
 
 extension GrokHarness {
-    static func board(_ data: Data) -> GrokBoard? {
+    package static func board(_ data: Data) -> GrokBoard? {
         guard let doc = try? JSONFieldView.document(data, maximumBytes: 256 << 10),
               let root = try? doc.fields(["version", "updatedAt", "bots"]),
               root["version"] == nil || root["version"]?.integer() == 1 || root["version"]?.string() == "1",
@@ -175,4 +178,3 @@ extension GrokHarness {
                      partial: bots.count != rows.count)
     }
 }
-#endif

@@ -203,7 +203,7 @@ def package_boundary(text, native=False):
             dependencies = json.loads(re.sub(r",\s*]$", "]", item.get("dependencies", "[]")))
         except ValueError as error:
             raise ValueError("Core dependencies must be an explicit shared-module array") from error
-        if not isinstance(dependencies, list) or any(not isinstance(name, str) for name in dependencies) or set(dependencies) - {"CZstd", "CGzip", "SQLite3", "CryptoKit"}:
+        if not isinstance(dependencies, list) or any(not isinstance(name, str) for name in dependencies) or set(dependencies) - {"CZstd", "CGzip", "SQLite3", "CryptoKit", "CoreGraphics"}:
             raise ValueError("PacerCore cannot depend on host targets")
     if not native:
         support = [target_arguments(body) for name, body in targets if name == "PacerEngineSupport"]

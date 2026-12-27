@@ -1,0 +1,98 @@
+name: Headless server
+
+on:
+  pull_request:
+  push:
+    branches: [cursor/headless-monitor-api-b0bc]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Swift and SQLite
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils libcurl4-openssl-dev libedit2 libsqlite3-dev libxml2-dev zlib1g-dev libpython3-dev libncurses-dev g++-14 libstdc++-14-dev
+          curl -fsSL -o /tmp/swift.tar.gz https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz
+          sudo tar -xzf /tmp/swift.tar.gz -C /opt
+          echo "/opt/swift-6.4.2-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
+      - name: Build, test, and run examples
+        run: |
+          swift --version
+          bash scripts/build-server.sh debug
+          swift test --filter Headless
+          bash scripts/test-server-examples.sh "$PWD/output/server/linux-x86_64/pacer-server"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: pacer-server-linux-x64
+          path: output/server/linux-x86_64/
+
+  macos-arm:
+    name: macOS arm64
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build, test, and run examples
+        run: |
+          swift --version
+          bash scripts/build-server.sh debug
+          swift test --filter Headless
+          bash scripts/test-server-examples.sh "$PWD/output/server/darwin-arm64/pacer-server"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: pacer-server-macos-arm64
+          path: output/server/darwin-arm64/
+
+  macos-x64:
+    name: macOS x64
+    runs-on: macos-13
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build, test, and run examples
+        run: |
+          swift --version
+          bash scripts/build-server.sh debug
+          swift test --filter Headless
+          bash scripts/test-server-examples.sh "$PWD/output/server/darwin-x86_64/pacer-server"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: pacer-server-macos-x64
+          path: output/server/darwin-x86_64/
+
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+      - name: Setup Swift
+        shell: pwsh
+        run: ./scripts/windows/setup-swift.ps1
+      - name: Build and package
+        shell: pwsh
+        run: ./scripts/build-server.ps1 -Architecture x64 -Configuration debug
+      - name: Start demo and probe
+        shell: pwsh
+        run: |
+          $exe = "output/server/windows-x64/pacer-server.exe"
+          $refuse = Start-Process -FilePath $exe -ArgumentList "--host","0.0.0.0","--port","18420","--demo" -Wait -PassThru -NoNewWindow
+          if ($refuse.ExitCode -eq 0) { throw "non-loopback without token should fail" }
+          $proc = Start-Process -FilePath $exe -ArgumentList "--host","127.0.0.1","--port","18420","--demo" -PassThru
+          Start-Sleep -Seconds 2
+          curl.exe -sf http://127.0.0.1:18420/v1/health
+          curl.exe -sf http://127.0.0.1:18420/v1/activities
+          curl.exe -sf http://127.0.0.1:18420/v1/quotas
+          Stop-Process -Id $proc.Id -Force
+      - uses: actions/upload-artifact@v5
+        with:
+          name: pacer-server-windows-x64
+          path: output/server/windows-x64/
