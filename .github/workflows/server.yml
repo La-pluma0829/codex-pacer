@@ -28,6 +28,8 @@ jobs:
           swift --version
           bash scripts/build-server.sh debug
           swift test --filter Headless
+          swift build --product pacer-server-check
+          "$(swift build --show-bin-path)/pacer-server-check"
           bash scripts/test-server-examples.sh "$PWD/output/server/linux-x86_64/pacer-server"
       - uses: actions/upload-artifact@v5
         with:
@@ -44,8 +46,8 @@ jobs:
         run: |
           swift --version
           bash scripts/build-server.sh debug
-          swift build --target PacerServerTests
-          "$(swift build --show-bin-path)/PacerServerTests-test-runner"
+          swift build --product pacer-server-check
+          "$(swift build --show-bin-path)/pacer-server-check"
           bash scripts/test-server-examples.sh "$PWD/output/server/darwin-arm64/pacer-server"
       - uses: actions/upload-artifact@v5
         with:
@@ -62,8 +64,8 @@ jobs:
         run: |
           swift --version
           bash scripts/build-server.sh debug
-          swift build --target PacerServerTests
-          "$(swift build --show-bin-path)/PacerServerTests-test-runner"
+          swift build --product pacer-server-check
+          "$(swift build --show-bin-path)/pacer-server-check"
           bash scripts/test-server-examples.sh "$PWD/output/server/darwin-x86_64/pacer-server"
       - uses: actions/upload-artifact@v5
         with:
@@ -86,12 +88,11 @@ jobs:
         shell: pwsh
         run: |
           . ./scripts/windows/environment.ps1
-          swift build --build-system native @taskSwiftFlags @taskSwiftTargetFlags --target PacerServerTests
+          swift build --build-system native @taskSwiftFlags @taskSwiftTargetFlags --product pacer-server-check
           if ($LASTEXITCODE -ne 0) { throw "Headless test build failed." }
-          $runner = Join-Path (swift build --build-system native @taskSwiftFlags @taskSwiftTargetFlags --show-bin-path) "PacerServerTests-test-runner.exe"
-          if (-not (Test-Path $runner)) {
-            $runner = Join-Path (swift build --show-bin-path) "PacerServerTests.exe"
-          }
+          $bin = swift build --build-system native @taskSwiftFlags @taskSwiftTargetFlags --product pacer-server-check --show-bin-path
+          $runner = Join-Path $bin "pacer-server-check.exe"
+          if (-not (Test-Path $runner)) { throw "pacer-server-check.exe missing" }
           & $runner
           if ($LASTEXITCODE -ne 0) { throw "Headless tests failed." }
       - name: Start demo and probe

@@ -49,8 +49,11 @@ enum PacerServerMain {
         print("pacer-server listening on http://\(config.host):\(server.boundPort) mode=\(config.demo ? "demo" : config.sample ? "sample" : "live")")
         fflush(stdout)
 
-        let signals = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-        let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        // Keep signal delivery off the main queue: async main parks on a semaphore,
+        // so a main-queue handler would never run after SIGINT/SIGTERM.
+        let signalQueue = DispatchQueue(label: "pacer.server.signals")
+        let signals = DispatchSource.makeSignalSource(signal: SIGINT, queue: signalQueue)
+        let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: signalQueue)
         #if !os(Windows)
         signal(SIGINT, SIG_IGN)
         signal(SIGTERM, SIG_IGN)
