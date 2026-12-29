@@ -1,0 +1,16 @@
+{
+  "host": "127.0.0.1",
+  "port": 18420,
+  "authToken": "",
+  "providers": ["codex", "claude", "deepseek", "workbuddy", "antigravity", "grok"],
+  "enableDiagnostics": false,
+  "dataDir": "",
+  "logLevel": "info",
+  "logFormat": "text",
+  "logFile": "",
+  "logMaxBytes": 1048576,
+  "demo": false,
+  "sample": false,
+  "corsOrigins": ["http://127.0.0.1:3000"],
+  "pollInterval": 1
+}

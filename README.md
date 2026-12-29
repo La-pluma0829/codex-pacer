@@ -176,6 +176,14 @@ On first launch, a short guide helps you pick a layout and the agents to follow.
 - **Your sign-ins stay in Pacer.** Claude, DeepSeek and WorkBuddy sign in inside Pacer's own window. Pacer never reads other apps' passwords or browser cookies.
 - **Nothing left behind.** Anything Pacer adds to your agents' settings is removed when you turn that feature off. **Hide Project Names** keeps task titles off screen when you share it.
 
+## Headless server
+
+Open the Linux `.run`, macOS `.dmg` → **Pacer Server.command**, or Windows
+`.exe` from the Headless server CI artifacts. Enter `mode demo` then `start`.
+Use `--manage` for the same prompt on the raw binary. Remote listening
+requires a token and `external on` in the manager.
+See [system requirements, TLS and API](docs/server-api.md#start).
+
 ## Contributing
 
 To build from source or send a pull request, start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).

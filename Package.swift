@@ -38,6 +38,18 @@ let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", pro
     .testTarget(name: "PacerCoreTests", dependencies: ["PacerCore", "PacerEngineSupport", "SQLite3"], path: "native/Tests/PacerCoreTests", resources: [.copy("CodexHookFixtures")]),
     .testTarget(name: "PacerEngineTests", dependencies: ["PacerCore", "PacerEngineSupport", "WindowsInstallerSupport"], path: "windows/Tests/EngineTests")
 ])
+#elseif os(Linux)
+let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", products: [
+    .library(name: "PacerCore", targets: ["PacerCore"])
+], dependencies: [
+    .package(url: "https://github.com/apple/swift-crypto.git", exact: "4.2.0")
+], targets: [
+    zstd, gzip,
+    .systemLibrary(name: "SQLite3", path: "native/Linux/SQLite3"),
+    .target(name: "CryptoKit", dependencies: [.product(name: "Crypto", package: "swift-crypto")], path: "native/Linux/CryptoKit"),
+    .target(name: "PacerCore", dependencies: ["CZstd", "CGzip", "SQLite3", "CryptoKit"],
+        path: "native/Sources/PacerCore", resources: [.process("Resources")], linkerSettings: [.linkedLibrary("sqlite3")])
+])
 #else
 // The shipping executable and its pinned dependencies remain in native/Package.swift.
 let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", platforms: [.macOS(.v14)],
@@ -52,3 +64,25 @@ let package = Package(name: "CodexPacerPortable", defaultLocalization: "en", pla
         .testTarget(name: "PacerMacSupportTests", dependencies: ["PacerCore", "PacerMacSupport", "PacerTestSupport"], path: "native/Tests/PacerMacSupportTests")
     ])
 #endif
+
+// Windows engine snapshots intentionally contain only the desktop sources.
+if FileManager.default.fileExists(atPath: root.appendingPathComponent("native/Sources/PacerServer").path) {
+    #if os(macOS)
+    let headlessDependencies: [Target.Dependency] = ["PacerCore"]
+    #else
+    let headlessDependencies: [Target.Dependency] = ["PacerCore", "SQLite3"]
+    #endif
+    package.products += [
+        .library(name: "PacerHeadless", targets: ["PacerHeadless"]),
+        .executable(name: "pacer-server", targets: ["PacerServer"]),
+        .executable(name: "pacer-server-check", targets: ["PacerServerCheck"])
+    ]
+    package.targets += [
+        .target(name: "CPacerSockets", path: "native/Sources/CPacerSockets",
+                linkerSettings: [.linkedLibrary("ws2_32", .when(platforms: [.windows]))]),
+        .target(name: "PacerHeadless", dependencies: headlessDependencies, path: "native/Sources/PacerHeadless"),
+        .executableTarget(name: "PacerServer", dependencies: ["PacerHeadless", "CPacerSockets"], path: "native/Sources/PacerServer"),
+        .executableTarget(name: "PacerServerCheck", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Sources/PacerServerCheck"),
+        .testTarget(name: "PacerServerTests", dependencies: ["PacerHeadless", "PacerCore"], path: "native/Tests/PacerServerTests")
+    ]
+}

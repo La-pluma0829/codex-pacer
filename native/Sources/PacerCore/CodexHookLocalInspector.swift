@@ -145,10 +145,17 @@ public struct CodexHookLocalInspector: Sendable {
         let installed = cachedHooks.map { (try? CodexHookSet(installed: $0)) ?? .legacy }
         let set = expected ?? installed ?? .legacy
         let cache = Result { try cachedFiles(home: home, layout: layout, hooks: cachedHooks, facts: &fields) }
-        fields += [cachedHooks.map(digest) ?? "-", set.rawValue, executable?.normalizedPath ?? "-",
-                   String(executable?.size ?? 0), String(executable?.modifiedTicks ?? 0), executable?.fileIdentity ?? "-",
-                   executable?.version ?? "-", host?.launcherSHA256 ?? "-", host?.programSHA256 ?? "-",
-                   host.map { digest($0.policySnapshot) } ?? "-", host.map { String($0.runtimeAvailable) } ?? "-"]
+        fields.append(cachedHooks.map(digest) ?? "-")
+        fields.append(set.rawValue)
+        fields.append(executable?.normalizedPath ?? "-")
+        fields.append(String(executable?.size ?? 0))
+        fields.append(String(executable?.modifiedTicks ?? 0))
+        fields.append(executable?.fileIdentity ?? "-")
+        fields.append(executable?.version ?? "-")
+        fields.append(host?.launcherSHA256 ?? "-")
+        fields.append(host?.programSHA256 ?? "-")
+        fields.append(host.map { digest($0.policySnapshot) } ?? "-")
+        fields.append(host.map { String($0.runtimeAvailable) } ?? "-")
         let config = try? configResult.get()
         let configDigest = config?.digest(for: set) ?? "-"
         let ownsMarket = config?.sourceType == "local" && config?.source.map { paths.matches($0, layout.root) } == true
@@ -201,9 +208,13 @@ public struct CodexHookLocalInspector: Sendable {
             default: check = .cannotConfirm(.unreadableInput)
             }
         }
-        fields += [cacheState.rawValue, configDigest, String(config?.hasPlugin == true), String(config?.hasMarketplace == true),
-                   executable?.changeTicks.map { String($0) } ?? "-", host.map { String($0.launcherUsable) } ?? "-",
-                   host.map { String($0.programCurrent) } ?? "-"]
+        fields.append(cacheState.rawValue)
+        fields.append(configDigest)
+        fields.append(String(config?.hasPlugin == true))
+        fields.append(String(config?.hasMarketplace == true))
+        fields.append(executable?.changeTicks.map { String($0) } ?? "-")
+        fields.append(host.map { String($0.launcherUsable) } ?? "-")
+        fields.append(host.map { String($0.programCurrent) } ?? "-")
         return .init(key: CompletionDismissalStore.digest(fields), stored: stored, check: check, candidate: candidate, installed: installed,
                      config: config, ownsMarket: ownsMarket, cache: cacheState)
     }

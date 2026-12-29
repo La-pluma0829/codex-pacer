@@ -1,3 +1,4 @@
+import Darwin
 import PacerCore
 import SwiftUI
 
@@ -124,9 +125,10 @@ struct DeepSeekDialFace: View {
                 with: .color(PacerPalette.attention.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5 * k, lineCap: .round))
         }
         let radians = (now - 90) * .pi / 180
+        let dx = CGFloat(Darwin.cos(radians)), dy = CGFloat(Darwin.sin(radians))
         var tick = Path()
-        tick.move(to: CGPoint(x: centre.x + (radius - 5 * k) * cos(radians), y: centre.y + (radius - 5 * k) * sin(radians)))
-        tick.addLine(to: CGPoint(x: centre.x + (radius + 5 * k) * cos(radians), y: centre.y + (radius + 5 * k) * sin(radians)))
+        tick.move(to: CGPoint(x: centre.x + (radius - 5 * k) * dx, y: centre.y + (radius - 5 * k) * dy))
+        tick.addLine(to: CGPoint(x: centre.x + (radius + 5 * k) * dx, y: centre.y + (radius + 5 * k) * dy))
         context.stroke(tick, with: .color(PacerPalette.tickEdge), style: StrokeStyle(lineWidth: max(1.2, 2.4 * k), lineCap: .round))
         context.stroke(tick, with: .color(PacerPalette.tick), style: StrokeStyle(lineWidth: max(1, 1.7 * k), lineCap: .round))
     }

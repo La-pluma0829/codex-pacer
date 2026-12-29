@@ -10,7 +10,9 @@ enum IslandAppearance: String, CaseIterable {
     case graphite
 
     static var supportsLiquidGlass: Bool {
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) { return true }
+        #endif
         return false
     }
 
@@ -225,15 +227,17 @@ struct IslandSurface: ViewModifier {
     // An alert's sentence sits on a denser tint than the bar's glanceable
     // figures, so color behind the glass cannot break up its text.
     @ViewBuilder private var material: some View {
-        if glassVisible {
-            if #available(macOS 26.0, *) {
-                let alert = min(1, max(0, motion?.alert?.shape ?? 0))
-                shape.fill(appearance.isLight
-                    ? Color(red: 246 / 255, green: 246 / 255, blue: 248 / 255).opacity(contrast == .increased ? 0.85 : 0.62 + 0.18 * alert)
-                    : Color.black.opacity(contrast == .increased ? 0.75 : 0.55 + 0.17 * alert))
-                    .glassEffect(.regular, in: shape)
-            } else { solid }
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), glassVisible {
+            let alert = min(1, max(0, motion?.alert?.shape ?? 0))
+            shape.fill(appearance.isLight
+                ? Color(red: 246 / 255, green: 246 / 255, blue: 248 / 255).opacity(contrast == .increased ? 0.85 : 0.62 + 0.18 * alert)
+                : Color.black.opacity(contrast == .increased ? 0.75 : 0.55 + 0.17 * alert))
+                .glassEffect(.regular, in: shape)
         } else { solid }
+        #else
+        solid
+        #endif
     }
 
     /// Pure Black is true black, so the bar meets the hardware notch without a

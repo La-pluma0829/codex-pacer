@@ -176,6 +176,10 @@ cd codex-pacer
 - **登录只在 Pacer 里。** Claude、DeepSeek 和 WorkBuddy 在 Pacer 自己的窗口里登录。Pacer 不读取其他应用的密码或浏览器 Cookie。
 - **不留痕迹。** Pacer 添加到代理设置里的内容，关闭对应功能时会一并移除。共享屏幕时，“隐藏项目名称”会把任务标题从屏幕上隐去。
 
+## 无界面监控服务
+
+从 Headless server 工作流下载对应的 Linux `.run`、macOS `.dmg` 或 Windows `.exe`。打开启动器（Mac 在磁盘映像内双击 **Pacer Server.command**），依次输入 `mode demo` 和 `start` 即可试用。原始程序用 `--manage` 进入同一管理界面。管理模式下监听非回环地址需设置令牌并输入 `external on`。详见[系统前提、TLS 和 API](docs/server-api.md#start)。
+
 ## 参与贡献
 
 想从源码构建或提交 PR，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。

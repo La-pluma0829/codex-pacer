@@ -113,14 +113,14 @@ class CoreBoundaryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     contract.toolchain_pins(root, workflow)
 
-    def test_core_and_host_target_boundary_is_checked_in_both_platform_branches(self):
+    def test_core_and_host_target_boundary_is_checked_in_all_platform_branches(self):
         text = (contract.ROOT / "Package.swift").read_text(encoding="utf-8")
         contract.package_boundary(text)
         contract.package_boundary((contract.ROOT / "native/Package.swift").read_text(encoding="utf-8"), native=True)
         # Mutate each Core declaration independently; inspecting a dictionary
         # keyed by target name would silently miss the Windows declaration.
         occurrences = [body for name, body in contract.target_fragments(text) if name == "PacerCore"]
-        self.assertEqual(len(occurrences), 2)
+        self.assertEqual(len(occurrences), 3)
         for body in occurrences:
             with self.assertRaises(ValueError):
                 contract.package_boundary(text.replace(body, body.replace('"CZstd"', '"PacerEngineSupport"'), 1))

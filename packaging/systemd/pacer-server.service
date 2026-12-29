@@ -1,0 +1,13 @@
+[Unit]
+Description=Codex Pacer headless monitoring API
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/pacer-server --host 127.0.0.1 --port 18420 --config /etc/pacer-server.json
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
