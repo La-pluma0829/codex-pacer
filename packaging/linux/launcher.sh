@@ -27,7 +27,9 @@ forward() {
 trap 'forward TERM' TERM
 trap 'forward INT' INT
 trap 'forward HUP' HUP
-LD_LIBRARY_PATH="$work/lib" "$work/pacer-server" "$@" <&0 &
+# Bash starts asynchronous commands with SIGINT ignored. Reset it before
+# exec so the payload can handle forwarded interrupts even in a shell.
+env --default-signal=INT LD_LIBRARY_PATH="$work/lib" "$work/pacer-server" "$@" <&0 &
 child=$!
 if [[ -n "$pending" ]]; then forward "$pending"; fi
 while true; do

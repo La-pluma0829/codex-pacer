@@ -67,7 +67,7 @@ def clean_environment(root):
 
 
 @contextlib.contextmanager
-def session(exe, root, env, *args):
+def session(exe, root, env, *args, shutdown_timeout=20):
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if WINDOWS else 0
     log = root / "console.log"
     with log.open("wb") as out, subprocess.Popen(
@@ -90,7 +90,9 @@ def session(exe, root, env, *args):
                 time.sleep(0.05)
         try:
             yield child, expect
-            assert child.wait(timeout=20) == 0, "unclean shutdown"
+            assert child.wait(timeout=shutdown_timeout) == 0, "unclean shutdown"
+            if sys.platform == "linux":
+                assert not list(root.glob("pacer-server.??????????")), "launcher left extracted files"
         finally:
             if child.poll() is None:
                 if WINDOWS:
@@ -193,11 +195,23 @@ def verify(manager, server, root):
     closed(port)
     print("PASS manager, docs, errors, authentication, demo, stop, live restart and exit")
 
-    with session(server, root, env, "--manage") as (child, expect):
-        expect("pacer> ")
-        expect("Bearer token", "token")
-        child.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
-    print("PASS signal shutdown while waiting for a token")
+    linux = sys.platform == "linux"
+    signals = (signal.SIGTERM, signal.SIGINT) if linux else (signal.SIGTERM,)
+    if WINDOWS:
+        signals = (signal.CTRL_BREAK_EVENT,)
+    for sig in signals:
+        for state in (("token", "idle", "running") if linux else ("token",)):
+            args = ("--demo", "--port", "0") if state == "running" else ()
+            with session(server, root, env, "--manage", *args, shutdown_timeout=2 if linux else 20) as (child, expect):
+                expect("pacer> ")
+                if state == "token":
+                    expect("Bearer token", "token")
+                elif state == "running":
+                    port = int(expect(r"running http://127\.0\.0\.1:(\d+)", "start")[1])
+                child.send_signal(sig)
+            if state == "running":
+                closed(port)
+            print("PASS manager", state, sig)
 
     with session(server, root, env, "--manage", "--demo", "--port", "0") as (child, expect):
         expect(r"stopped http://127\.0\.0\.1:0 mode=demo")

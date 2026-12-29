@@ -33,9 +33,15 @@ Mac image mounted until you exit.
 
 | File | Open the manager | System requirements |
 | --- | --- | --- |
-| `pacer-server-linux-x64.run` | `sha256sum -c SHA256SUMS`, then `chmod +x pacer-server-linux-x64.run` and `./pacer-server-linux-x64.run` | Ubuntu 24.04 x64 or compatible glibc system, Bash, coreutils, tar, gzip, SQLite, libstdc++, libatomic, libcurl, libxml2 and zlib. Swift shared libraries are included. Use a writable, executable `TMPDIR`. |
-| `pacer-server-macos-arm64.dmg` (Apple silicon) or `pacer-server-macos-x64.dmg` (Intel) | `shasum -a 256 -c SHA256SUMS`, then open the image and double-click **Pacer Server.command** | macOS 14+ with system Swift, SQLite and Terminal. CI uses ad hoc signing without notarization. Gatekeeper may block opening. |
-| `pacer-server-windows-x64.exe` | Compare `Get-FileHash .\pacer-server-windows-x64.exe -Algorithm SHA256` with the manifest, then double-click the EXE | Windows 10 x64 build 19041+ with .NET Framework 4.8, Visual C++ x64 runtime, system WinSQLite3 and writable Local AppData. Swift DLLs are included. The unsigned launcher may trigger SmartScreen. |
+| `pacer-server-linux-x64.run` | `sha256sum -c SHA256SUMS`, then `chmod +x pacer-server-linux-x64.run` and `./pacer-server-linux-x64.run` | Ubuntu 24.04 x64, glibc, Bash, GNU coreutils (including `env --default-signal`), tar, gzip, SQLite, libstdc++, libatomic, libcurl, libxml2 and zlib. Swift shared libraries are included. Use a writable, executable `TMPDIR`. |
+| `pacer-server-macos-arm64.dmg` (Apple silicon) or `pacer-server-macos-x64.dmg` (Intel) | `shasum -a 256 -c SHA256SUMS`, then open the image and double-click **Pacer Server.command** | macOS with system Swift, SQLite and Terminal. CI uses ad hoc signing without notarization. Gatekeeper may block opening. |
+| `pacer-server-windows-x64.exe` | Compare `Get-FileHash .\pacer-server-windows-x64.exe -Algorithm SHA256` with the manifest, then double-click the EXE | Windows x64 with .NET Framework 4.8, Visual C++ x64 runtime, system WinSQLite3 and writable Local AppData. Swift DLLs are included. The unsigned launcher may trigger SmartScreen. |
+
+CI targets the downloaded packages on macOS 15 (Apple silicon and Intel),
+Windows Server 2025 x64 and an Ubuntu 24.04 x64 container with the listed
+libraries and no Swift toolchain. The Swift package targets macOS 14, but CI
+does not test that version. Minimum working OS versions and compatibility
+with other Linux distributions have not been established.
 
 The launcher opens **stopped** with no arguments. Enter `mode demo`, then
 `start` to try synthetic data. Enter `status` for the URL. Use `stop`, then

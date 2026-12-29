@@ -125,6 +125,15 @@ private final class ServerManager {
             }
         }
         output(prompt, end: "")
+        #if os(Linux)
+        // A pending readLine holds glibc's stdin lock through process exit.
+        // Finish the read itself before restoring echo and leaving the manager.
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: Self.readLinuxLine())
+            }
+        }
+        #else
         let (lines, writer) = AsyncStream<String>.makeStream()
         DispatchQueue.global().async {
             if let line = readLine() { writer.yield(line) }
@@ -139,7 +148,33 @@ private final class ServerManager {
         defer { monitor.cancel() }
         var iterator = lines.makeAsyncIterator()
         return await iterator.next()
+        #endif
     }
+
+    #if os(Linux)
+    private static func readLinuxLine() -> String? {
+        var input = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+        var bytes: [UInt8] = []
+        while !pacer_stopping() {
+            let ready = Glibc.poll(&input, 1, 100)
+            if ready == 0 || (ready < 0 && errno == EINTR) { continue }
+            guard ready > 0 else { return nil }
+            // Leave subsequent commands in the pipe until their prompts.
+            var byte: UInt8 = 0
+            let count = Glibc.read(STDIN_FILENO, &byte, 1)
+            if count < 0 && (errno == EINTR || errno == EAGAIN) { continue }
+            guard count > 0 else {
+                return count == 0 && !bytes.isEmpty ? String(decoding: bytes, as: UTF8.self) : nil
+            }
+            if byte == 10 {
+                if bytes.last == 13 { bytes.removeLast() }
+                return String(decoding: bytes, as: UTF8.self)
+            }
+            bytes.append(byte)
+        }
+        return nil
+    }
+    #endif
 
     func run() async {
         output("Pacer Server | start, status, stop, help, exit")
