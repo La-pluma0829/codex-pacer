@@ -367,10 +367,11 @@ final class TaskStatusIconViewTests: XCTestCase {
             let fill = try XCTUnwrap(layer(named: "contextLevel", in: view.layer) as? CAGradientLayer)
             let stops = try XCTUnwrap(fill.locations?.map(\.doubleValue))
             let orb = try XCTUnwrap(fill.superlayer), diameter = orb.bounds.width
-            let height = stops[1] * fill.bounds.height
-            let x = 1 - 2 * height / diameter
-            XCTAssertEqual((acos(x) - x * sqrt(1 - x * x)) / .pi, fraction, accuracy: 0.00001)
-            XCTAssertEqual((stops[3] - stops[1]) * fill.bounds.height, (fraction > 0 && fraction < 0.99) ? 0.7 : 0, accuracy: 0.00001)
+            let fillHeight = Double(fill.bounds.height)
+            let height = stops[1] * fillHeight
+            let x = 1 - 2 * height / Double(diameter)
+            XCTAssertEqual((acos(x) - x * sqrt(1 - x * x)) / Double.pi, fraction, accuracy: 0.00001)
+            XCTAssertEqual((stops[3] - stops[1]) * fillHeight, (fraction > 0 && fraction < 0.99) ? 0.7 : 0, accuracy: 0.00001)
             XCTAssertEqual(fill.superlayer?.cornerRadius, diameter / 2)
             XCTAssertEqual(fill.superlayer?.masksToBounds, true)
             XCTAssertEqual(fill.startPoint.y, fill.anchorPoint.y)
